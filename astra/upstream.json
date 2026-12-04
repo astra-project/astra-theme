@@ -1,0 +1,45 @@
+{
+  "repository": "https://github.com/jupyter-book/myst-theme.git",
+  "release": "myst-to-react@2.1.1",
+  "commit": "6cce1e250d24ad59d34ce7a796805f1edd349944",
+  "vendorBranch": "vendor/myst-theme",
+  "exclude": [
+    ".binder",
+    ".changeset",
+    ".github",
+    ".husky",
+    ".netlify",
+    "CONTRIBUTE.md",
+    "LICENSE",
+    "README.md",
+    "flake.lock",
+    "flake.nix",
+    "images",
+    "netlify.toml"
+  ],
+  "owned": [
+    ".github",
+    "FONT-LICENSES",
+    "LICENSE",
+    "NOTICE",
+    "README.md",
+    "astra",
+    "packages/astra"
+  ],
+  "modified": [
+    "bun.lock",
+    "themes/article/app/components/Article.tsx",
+    "themes/article/app/root.tsx",
+    "themes/article/app/routes/$slug.tsx",
+    "themes/article/app/routes/[_public].$.tsx",
+    "themes/article/package.json",
+    "themes/article/server.ts",
+    "themes/article/vite.config.ts",
+    "themes/book/app/components/ArticlePage.tsx",
+    "themes/book/app/root.tsx",
+    "themes/book/app/routes/$.tsx",
+    "themes/book/package.json",
+    "themes/book/server.ts",
+    "themes/book/vite.config.ts"
+  ]
+}
