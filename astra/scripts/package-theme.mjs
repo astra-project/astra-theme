@@ -16,6 +16,7 @@
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const THEMES = {
@@ -46,7 +47,8 @@ if (!THEMES[theme] || positionals.length !== 1) {
   process.exit(2);
 }
 
-const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+// The repository root, from this file: packaging needs no git checkout.
+const root = fileURLToPath(new URL('../..', import.meta.url));
 const source = join(root, 'themes', theme);
 const out = resolve(values.out ?? join(root, '.deploy', theme));
 const version =
