@@ -5,12 +5,11 @@ import type { GenericNode } from 'myst-common';
 import { MyST } from 'myst-to-react';
 
 import { AstraPreviewPopover } from '../preview';
-import { useAstraPublication } from '../publication/AstraPublicationProvider';
 import {
   astraNodeMetadata,
-  publicationForMetadata,
   nodeClassName,
   stringMetadata,
+  useAstraRequest,
 } from '../rendererUtils';
 
 export interface AstraValueProps {
@@ -19,9 +18,8 @@ export interface AstraValueProps {
 
 /** Inline values keep their MySTRA-formatted children and preview their owner. */
 export const AstraValue: React.FC<AstraValueProps> = ({ node }) => {
-  const current = useAstraPublication();
   const metadata = astraNodeMetadata(node);
-  const publication = publicationForMetadata(current, metadata);
+  const request = useAstraRequest(metadata);
   const number = <MyST ast={node.children} />;
   const valueSpan = (
     <InlineReference
@@ -32,7 +30,8 @@ export const AstraValue: React.FC<AstraValueProps> = ({ node }) => {
     </InlineReference>
   );
 
-  if (!publication || metadata?.kind !== 'value') return valueSpan;
+  if (!request || metadata?.kind !== 'value') return valueSpan;
+  const { publication, universe } = request;
   const ref = stringMetadata(metadata, 'ref');
   const located = ref
     ? locateRecord(publication.index, ref)
@@ -43,6 +42,7 @@ export const AstraValue: React.FC<AstraValueProps> = ({ node }) => {
   return (
     <AstraPreviewPopover
       publication={publication}
+      universeRef={universe}
       trigger={valueSpan}
       entry={{
         kind: 'value',

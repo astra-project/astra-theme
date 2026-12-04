@@ -24,6 +24,8 @@ import { useAstraColorScheme } from './themeScope';
 
 export interface AstraPreviewPopoverProps {
   publication: AstraPublication;
+  /** The universe the record is read in; a placed request may differ from the page. */
+  universeRef: string | undefined;
   entry: RecordPreviewEntry;
   trigger: React.ReactElement;
   /** Keep the legacy trigger hotspot/inline styling without vendoring positioning. */
@@ -57,8 +59,8 @@ function entryTitle(entry: RecordPreviewEntry): string {
 }
 
 function entryForPreview(
-  publication: AstraPublication,
   entry: RecordPreviewEntry,
+  universeRef: string | undefined,
 ): RecordPreviewEntry {
   // The released analysis preview intentionally showed its title and counts,
   // while the full analysis page remains the source of descriptive copy.
@@ -71,7 +73,7 @@ function entryForPreview(
   const kind = recordKind(entry.record);
   if (kind !== 'finding' && kind !== 'prior_insight') return entry;
   const insight = entry.record as import('@astra-spec/sdk/reports').Insight;
-  const scope = displayScope(insight.scope, publication.universe);
+  const scope = displayScope(insight.scope, universeRef);
   return scope === insight.scope
     ? entry
     : { ...entry, record: { ...entry.record, scope } };
@@ -118,6 +120,7 @@ function withDetailInteraction(
  */
 export function AstraPreviewPopover({
   publication,
+  universeRef,
   entry,
   trigger,
   triggerClassName = 'astra-ref-trigger',
@@ -133,11 +136,8 @@ export function AstraPreviewPopover({
     React.useCallback<RecordPreviewReferenceRenderer>(
       ({ target, trigger: relatedTrigger }) => (
         <AstraPreviewPopover
-          publication={
-            target.universeRef === publication.universe
-              ? publication
-              : { ...publication, universe: target.universeRef }
-          }
+          publication={publication}
+          universeRef={target.universeRef}
           entry={{
             kind: 'record',
             record: target.record,
@@ -154,7 +154,7 @@ export function AstraPreviewPopover({
   // A value token previews the output record behind it, so that is what the
   // accessible name announces.
   const spokenKind = (kind === 'value' ? 'output' : kind).replace('_', ' ');
-  const previewEntry = entryForPreview(publication, entry);
+  const previewEntry = entryForPreview(entry, universeRef);
   const wrappedTrigger = triggerClassName ? (
     <span className={triggerClassName}>{trigger}</span>
   ) : (
@@ -166,7 +166,7 @@ export function AstraPreviewPopover({
           details.onOpenRecord(
             entry.record,
             entry.analysis,
-            publication.universe,
+            universeRef,
           )
       : undefined;
   const detailTrigger =
@@ -193,7 +193,7 @@ export function AstraPreviewPopover({
           entry={previewEntry}
           document={publication.document}
           index={publication.index}
-          universeRef={publication.universe}
+          universeRef={universeRef}
           statusReport={publication.status}
           renderArtifact={renderArtifact}
           renderCitation={(doi) => <AstraPreviewCite doi={doi} />}

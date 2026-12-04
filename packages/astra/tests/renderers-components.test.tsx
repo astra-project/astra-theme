@@ -16,6 +16,39 @@ import { AstraValue } from '../src/renderers/AstraValue';
 import { makePublication, TEST_DOI } from './helpers/publication';
 import { renderWithProviders } from './helpers/renderWithProviders';
 
+function findingNode(children: GenericNode[]): GenericNode {
+  return {
+    type: 'div',
+    class: 'astra-finding',
+    identifier: 'finding-s8_consistent',
+    data: {
+      astra: {
+        kind: 'finding',
+        id: 's8_consistent',
+        ref: 'findings.s8_consistent',
+      },
+    },
+    children,
+  };
+}
+
+function neutralHeading(value: string): GenericNode {
+  return { type: 'heading', depth: 3, children: [{ type: 'text', value }] };
+}
+
+function neutralParagraph(value: string): GenericNode {
+  return { type: 'paragraph', children: [{ type: 'text', value }] };
+}
+
+function neutralScope(scope: string): GenericNode {
+  return {
+    type: 'paragraph',
+    children: [
+      { type: 'emphasis', children: [{ type: 'text', value: `Scope: ${scope}` }] },
+    ],
+  };
+}
+
 describe('canonical SDK-backed ASTRA renderers', () => {
   it('keeps the rich decision panel and falls back without canonical metadata', () => {
     const node: GenericNode = {
@@ -88,8 +121,42 @@ describe('canonical SDK-backed ASTRA renderers', () => {
     expect(screen.getByText('Jackknife').closest('li')).toHaveClass(
       'astra-option--selected',
     );
-    expect(screen.getByText('Analytic').closest('li')).not.toHaveClass(
-      'astra-option--excluded',
+    const analytic = screen.getByText('Analytic').closest('li');
+    expect(analytic).toHaveClass('astra-option--alternative');
+    expect(analytic).not.toHaveClass('astra-option--excluded');
+  });
+
+  it('strikes only an option the author excluded, and shows why', () => {
+    const publication = makePublication();
+    publication.document.analyses[0]!.decisions[0]!.options[1]!.excluded =
+      'Too noisy with six bins.';
+    publication.index = indexResolvedAnalysis(publication.document);
+    const node = {
+      type: 'div',
+      class: 'astra-decision',
+      data: { astra: { kind: 'decision', ref: 'decisions.cov_source' } },
+    } as GenericNode;
+    const { unmount } = renderWithProviders(
+      <AstraDecision node={node} />,
+      publication,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Options' }));
+    const jackknife = screen.getByText('Jackknife').closest('li')!;
+    expect(jackknife).toHaveClass('astra-option--excluded');
+    expect(jackknife.querySelector('.astra-option__reason')).toHaveTextContent(
+      'Too noisy with six bins.',
+    );
+
+    // Without a universe nothing is selected, so no alternative is dimmed.
+    unmount();
+    renderWithProviders(<AstraDecision node={node} />, {
+      ...publication,
+      universe: undefined,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Options' }));
+    expect(screen.getByText('Analytic').closest('li')).toHaveAttribute(
+      'class',
+      'astra-option',
     );
   });
 
@@ -276,6 +343,113 @@ describe('canonical SDK-backed ASTRA renderers', () => {
     expect(
       screen.queryByText('Consistency holds across both binning choices.'),
     ).not.toBeInTheDocument();
+  });
+
+  it('shows the finding description the neutral subtree includes', () => {
+    const publication = makePublication();
+    const finding = publication.document.analyses[0]!.findings[0]!;
+    finding.description = 'Consistency holds across both binning choices.';
+    const { container } = renderWithProviders(
+      <AstraFinding
+        node={findingNode([
+          neutralHeading(finding.claim),
+          neutralParagraph(finding.description),
+          neutralScope(finding.scope!),
+        ])}
+      />,
+      publication,
+    );
+    expect(container.querySelector('.astra-finding')).toBeTruthy();
+    expect(
+      container.querySelector('.astra-finding__description'),
+    ).toHaveTextContent('Consistency holds across both binning choices.');
+  });
+
+  it('omits a finding description the neutral subtree hides', () => {
+    const publication = makePublication();
+    const finding = publication.document.analyses[0]!.findings[0]!;
+    finding.description = 'Consistency holds across both binning choices.';
+    const { container } = renderWithProviders(
+      <AstraFinding
+        node={findingNode([
+          neutralHeading(finding.claim),
+          neutralScope(finding.scope!),
+        ])}
+      />,
+      publication,
+    );
+    expect(container.querySelector('.astra-finding')).toBeTruthy();
+    expect(screen.getByText('All tomographic bins.')).toBeVisible();
+    expect(container.querySelector('.astra-finding__description')).toBeNull();
+  });
+
+  it('uses the exact neutral finding when description visibility is ambiguous', () => {
+    const publication = makePublication();
+    const finding = publication.document.analyses[0]!.findings[0]!;
+    finding.description = finding.claim;
+    const { container } = renderWithProviders(
+      <AstraFinding node={findingNode([neutralHeading(finding.claim)])} />,
+      publication,
+    );
+    expect(container.querySelector('.astra-finding')).toBeNull();
+    expect(container.querySelector('.astra-finding__description')).toBeNull();
+    expect(screen.getByRole('heading')).toHaveTextContent(finding.claim);
+  });
+
+  it('preserves the neutral finding description when Markdown changes its text', () => {
+    const publication = makePublication();
+    const finding = publication.document.analyses[0]!.findings[0]!;
+    finding.description =
+      '[A &amp; B][guide]\n\n[guide]: https://example.test/guide';
+    const { container } = renderWithProviders(
+      <AstraFinding
+        node={findingNode([
+          neutralHeading(finding.claim),
+          {
+            type: 'paragraph',
+            key: 'markdown-finding-description',
+            children: [
+              {
+                type: 'link',
+                key: 'markdown-finding-description-link',
+                url: 'https://example.test/guide',
+                children: [
+                  {
+                    type: 'text',
+                    key: 'markdown-finding-description-link-text',
+                    value: 'A & B',
+                  },
+                ],
+              },
+            ],
+          },
+        ])}
+      />,
+      publication,
+    );
+    expect(container.querySelector('.astra-finding')).toBeNull();
+    expect(screen.getByRole('link', { name: 'A & B' })).toHaveAttribute(
+      'href',
+      'https://example.test/guide',
+    );
+  });
+
+  it('drops the viewed universe clause from a finding scope', () => {
+    const publication = makePublication();
+    const finding = publication.document.analyses[0]!.findings[0]!;
+    finding.scope = 'All tomographic bins, default universe.';
+    renderWithProviders(
+      <AstraFinding
+        node={findingNode([
+          neutralHeading(finding.claim),
+          neutralScope(finding.scope),
+        ])}
+      />,
+      publication,
+    );
+    expect(
+      document.querySelector('.astra-finding .astra-scope-chip'),
+    ).toHaveTextContent(/^All tomographic bins\.$/);
   });
 
   it('keeps a prior-insight quote paired with its own DOI evidence', () => {
@@ -1039,7 +1213,7 @@ describe('canonical SDK-backed ASTRA renderers', () => {
     },
   );
 
-  it('keeps inherited provenance decisions as navigation-only links', () => {
+  it('opens an inherited provenance decision in place, not at a guessed route', async () => {
     const publication = makePublication();
     const analysis = publication.document.analyses[0]!;
     const calibration = publication.document.analyses[1]!;
@@ -1064,10 +1238,77 @@ describe('canonical SDK-backed ASTRA renderers', () => {
       },
       children: [],
     };
-    renderWithProviders(<AstraOutput node={node} />, publication);
-    const link = screen.getByText('Photo-z calibration');
-    expect(link).toHaveAttribute('href', '/calibration#decision-photo_z');
-    expect(link.parentElement).not.toHaveClass('astra-ref-trigger');
+    const { container } = renderWithProviders(
+      <AstraOutput node={node} />,
+      publication,
+    );
+    const provenance = container.querySelector('.astra-output__provenance')!;
+    fireEvent.click(provenance.querySelector('summary')!);
+    expect(provenance).toHaveTextContent('via calibration');
+    const reference = within(provenance as HTMLElement).getByText(
+      'Photo-z calibration',
+    );
+    expect(reference.closest('a')).toBeNull();
+    const trigger = reference.closest('.astra-ref-trigger')!;
+    expect(trigger).toBeTruthy();
+    fireEvent.click(trigger);
+    expect(
+      await screen.findByRole('dialog', { name: 'Photo-z calibration' }),
+    ).toBeVisible();
+  });
+
+  it('lists authored decisions for an output without a result in its universe', () => {
+    const publication = makePublication();
+    publication.document.results = publication.document.results.filter(
+      (result) => result.output !== 'outputs.shear_plot',
+    );
+    publication.index = indexResolvedAnalysis(publication.document);
+    const node = {
+      type: 'div',
+      class: 'astra-output astra-output--figure',
+      data: { astra: { kind: 'output', ref: 'outputs.shear_plot' } },
+    } as GenericNode;
+    const { container } = renderWithProviders(
+      <AstraOutput node={node} />,
+      publication,
+    );
+    const provenance = container.querySelector('.astra-output__provenance');
+    expect(provenance).toHaveTextContent('Decisions (1)');
+    expect(provenance).toHaveTextContent('Covariance source');
+    expect(provenance?.querySelector('.astra-prov-selection')).toHaveTextContent(
+      'Analytic',
+    );
+  });
+
+  it('names source inputs that share a local id by their full refs', () => {
+    const publication = makePublication();
+    publication.document.analyses[1]!.inputs.push({
+      ref: 'calibration.inputs.shear_catalog',
+      path: 'calibration/shear.csv',
+      tags: [],
+    });
+    publication.document.results[0]!.inputs.push({
+      entry: 'calibration_catalog',
+      input: 'calibration.inputs.shear_catalog',
+    });
+    publication.index = indexResolvedAnalysis(publication.document);
+    const node = {
+      type: 'div',
+      class: 'astra-output astra-output--metric',
+      data: { astra: { kind: 'output', ref: 'outputs.sigma8_metric' } },
+      children: [],
+    } as GenericNode;
+    const { container } = renderWithProviders(
+      <AstraOutput node={node} />,
+      publication,
+    );
+    expect(
+      [
+        ...container.querySelectorAll(
+          '.astra-output__provenance .astra-output__prov-row > code',
+        ),
+      ].map((item) => item.textContent),
+    ).toEqual(['inputs.shear_catalog', 'calibration.inputs.shear_catalog']);
   });
 
   it('preserves MySTRA data/report outputs as stock collapsed details', () => {
@@ -1173,9 +1414,12 @@ describe('canonical SDK-backed ASTRA renderers', () => {
       'id',
       'input-shear_catalog',
     );
-    expect(screen.getByText('shear_catalog').closest('tr')).toHaveTextContent(
-      'data/reconstruction.csv',
-    );
+    expect(screen.getByRole('columnheader', { name: 'Path' })).toBeVisible();
+    const inputRow = screen
+      .getByText('shear_catalog')
+      .closest('tr') as HTMLTableRowElement;
+    expect(inputRow.cells[1]).toHaveTextContent('data/reconstruction.csv');
+    expect(inputRow.cells[2]).not.toHaveTextContent('data/reconstruction.csv');
     expect(
       screen.getByText('shear_catalog').closest('tr'),
     ).not.toHaveTextContent(
@@ -1188,6 +1432,26 @@ describe('canonical SDK-backed ASTRA renderers', () => {
       '/calibration',
     );
     expect(screen.getByText('0 decisions · 0 outputs')).toBeVisible();
+  });
+
+  it('names an unlabelled sub-analysis card by its key', () => {
+    const publication = makePublication();
+    publication.document.analyses[1]!.label = '';
+    const { container } = renderWithProviders(
+      <AstraSubanalysis
+        node={
+          {
+            type: 'card',
+            class: 'astra-subanalysis',
+            data: { astra: { kind: 'analysis', analysisKey: 'calibration' } },
+          } as GenericNode
+        }
+      />,
+      publication,
+    );
+    expect(
+      container.querySelector('.astra-subanalysis__name'),
+    ).toHaveTextContent(/^calibration$/);
   });
 
   it('only links a registry output when its page anchor is present', () => {

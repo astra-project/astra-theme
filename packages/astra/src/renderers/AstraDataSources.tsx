@@ -3,14 +3,14 @@ import { Prose } from '@astra-spec/ui/primitives';
 import { outputResult, recordId } from '@astra-spec/ui/model';
 import type { GenericNode } from 'myst-common';
 
-import { useAstraPublication } from '../publication/AstraPublicationProvider';
 import {
   astraNodeMetadata,
-  publicationForMetadata,
   NeutralNode,
   nodeClassName,
   nodeHtmlId,
+  requestUniverse,
   stringMetadata,
+  useAstraRequest,
 } from '../rendererUtils';
 import type { AstraPublication } from '../publication/AstraPublicationProvider';
 
@@ -20,8 +20,10 @@ interface Row {
   id: string;
   anchorId?: string;
   label?: string;
-  type?: string;
+  /** An output's type; an input's repository path. */
+  kind: string;
   description?: string;
+  /** Where an output's bytes come from: its command or artifact URL. */
   source?: string;
 }
 
@@ -63,20 +65,22 @@ function rowsFor(
         id: recordId(record),
         anchorId: nodeHtmlId(row),
         label: record.label,
+        kind: record.path,
         description: record.description,
-        source: record.path,
       });
     } else {
       if (entry?.collection !== 'outputs') return undefined;
       const record = entry.element;
-      const context = publicationForMetadata(publication, metadata);
-      const result = context ? outputResult(context.index, record, context.universe) : undefined;
+      const request = requestUniverse(publication, metadata);
+      const result = request
+        ? outputResult(publication.index, record, request.universe)
+        : undefined;
       if (!result) return undefined;
       rows.push({
         id: recordId(record),
         anchorId: nodeHtmlId(row),
         label: record.label,
-        type: record.type,
+        kind: record.type,
         description: record.description,
         source: result.command ?? publication.artifactUrls.get(result.id),
       });
@@ -86,10 +90,7 @@ function rowsFor(
 }
 
 export const AstraDataSources: React.FC<{ node: GenericNode }> = ({ node }) => {
-  const publication = publicationForMetadata(
-    useAstraPublication(),
-    astraNodeMetadata(node),
-  );
+  const publication = useAstraRequest(astraNodeMetadata(node))?.publication;
   const registry = registryOf(node);
   const className = nodeClassName(node);
 
@@ -114,7 +115,7 @@ export const AstraDataSources: React.FC<{ node: GenericNode }> = ({ node }) => {
         <thead>
           <tr>
             <th scope="col">{registry === 'inputs' ? 'Input' : 'Output'}</th>
-            <th scope="col">Type</th>
+            <th scope="col">{registry === 'inputs' ? 'Path' : 'Type'}</th>
             <th scope="col">Description</th>
           </tr>
         </thead>
@@ -132,7 +133,7 @@ export const AstraDataSources: React.FC<{ node: GenericNode }> = ({ node }) => {
                   <span
                     className={`astra-type-glyph astra-type-glyph--${glyphModifier(
                       registry,
-                      row.type,
+                      row.kind,
                     )}`}
                     aria-hidden="true"
                   />
@@ -145,7 +146,13 @@ export const AstraDataSources: React.FC<{ node: GenericNode }> = ({ node }) => {
                   )}
                   {row.label ? <span> {row.label}</span> : null}
                 </td>
-                <td>{row.type ?? '—'}</td>
+                <td>
+                  {registry === 'inputs' ? (
+                    <code className="astra-ds__path">{row.kind}</code>
+                  ) : (
+                    row.kind
+                  )}
+                </td>
                 <td>
                   {row.description ? (
                     <span>

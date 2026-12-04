@@ -25,10 +25,18 @@ import { MyST } from 'myst-to-react';
 
 import { useAstraColorScheme } from './themeScope';
 
-/** Normalize a raw DOI (tolerates full URLs and `doi:` prefixes) to a key. */
+/**
+ * Normalize a raw DOI to a key. Tolerates a `doi:` label, a doi.org URL, or
+ * both, in that order (`doi: https://doi.org/10.1/x`).
+ */
 export function normalizeDoi(raw: string | undefined): string | undefined {
-  if (!raw) return undefined;
-  return raw.trim().replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '').replace(/^doi:\s*/i, '').toLowerCase() || undefined;
+  const doi = raw
+    ?.trim()
+    .replace(/^doi:\s*/i, '')
+    .replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '')
+    .trim()
+    .toLowerCase();
+  return doi || undefined;
 }
 
 export { doiHref };

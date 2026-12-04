@@ -31,12 +31,17 @@ a newer release.
 Every release is tagged in the published repos (see
 [the article tags](https://github.com/LightconeResearch/astra-article-theme/tags)
 or [the book tags](https://github.com/LightconeResearch/astra-book-theme/tags)).
-To stay on one, point `site.template` at that tag's zip archive:
+To stay on one, point `site.template` at that tag's zip archive, replacing
+`vX.Y.Z` with the tag:
 
 ```yaml
 site:
-  template: https://github.com/LightconeResearch/astra-article-theme/archive/refs/tags/v0.0.15.zip
+  template: https://github.com/LightconeResearch/astra-article-theme/archive/refs/tags/vX.Y.Z.zip
 ```
+
+Releases up to `v0.0.16` read only MySTRA's former publication v1 transport,
+so pair MySTRA 0.1 with a later tag. With an older tag, ASTRA content renders as
+plain MyST.
 
 A pinned build is reproducible and never changes under you. To upgrade, edit
 the tag; the new URL is downloaded on the next build.
@@ -63,7 +68,8 @@ The inventory switches universes from the same report. Artifact URLs come only
 from MyST-rewritten resource links whose result ID and byte token match that
 transport; historical results never fall back to a current worktree path.
 Evidence follows the selected universe's SDK bindings, including explicit pins.
-Output provenance uses the shared SDK trace for decision selections and source data.
+Output provenance lists decisions as astra-ui's previews group them, with the
+option each selects, and source data from the SDK's dependency walk.
 
 If the bundle is missing or invalid, the plain MyST content still renders.
 The former publication v1 transport and pre-0.1 analyses are unsupported.

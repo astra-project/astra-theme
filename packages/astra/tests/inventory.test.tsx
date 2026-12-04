@@ -110,6 +110,17 @@ describe('publication inventory', () => {
     ).toHaveAttribute('src', '/myst-assets/shear_plot-alternate.png');
   });
 
+  it('titles an unlabelled analysis by its key', () => {
+    navigate('/#astra-inventory');
+    const publication = makePublication();
+    const calibration = publication.document.analyses[1]!;
+    calibration.label = '';
+    render(
+      <Host publication={{ ...publication, activeAnalysis: calibration }} />,
+    );
+    expect(screen.getByRole('dialog', { name: 'calibration' })).toBeVisible();
+  });
+
   it('opens a direct section link and follows browser navigation', async () => {
     navigate('/#astra-inventory-decisions');
     render(<Host publication={makePublication()} />);

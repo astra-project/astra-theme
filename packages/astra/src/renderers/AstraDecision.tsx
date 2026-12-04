@@ -35,10 +35,12 @@ function EvidenceItem({
   insight,
   analysis,
   publication,
+  universe,
 }: {
   insight: Insight;
   analysis: Analysis;
   publication: AstraPublication;
+  universe: string | undefined;
 }) {
   const source = primaryLiteratureEvidence(insight);
   const name =
@@ -47,6 +49,7 @@ function EvidenceItem({
     <li className="astra-evidence__item">
       <AstraPreviewPopover
         publication={publication}
+        universeRef={universe}
         entry={{ kind: 'record', record: insight, analysis }}
         trigger={
           <InlineReference
@@ -86,17 +89,13 @@ export const AstraDecision: React.FC<{ node: GenericNode }> = ({ node }) => {
   if (!located)
     return <NeutralNode node={node} recognitionClass="astra-decision" />;
 
-  const { publication, record } = located;
-  const evidence = decisionInsights(
-    publication.index,
-    record,
-    publication.universe,
-  );
+  const { publication, universe, record } = located;
+  const evidence = decisionInsights(publication.index, record, universe);
   const views: DecisionView[] = evidence.length
     ? ['rationale', 'options', 'evidence']
     : ['rationale', 'options'];
-  const selected = publication.universe
-    ? getSelectedOption(publication.index, publication.universe, record.ref)
+  const selected = universe
+    ? getSelectedOption(publication.index, universe, record.ref)
     : undefined;
   const selectedLabel = selected?.label ?? selected?.id ?? '—';
 
@@ -142,25 +141,34 @@ export const AstraDecision: React.FC<{ node: GenericNode }> = ({ node }) => {
         <ul className="astra-options">
           {record.options.map((option) => {
             const isSelected = option.id === selected?.id;
+            // An option the author excluded is struck through with its
+            // reason; other alternatives to the selection are only dimmed.
+            const state = isSelected
+              ? 'selected'
+              : option.excluded
+                ? 'excluded'
+                : selected
+                  ? 'alternative'
+                  : undefined;
             return (
               <li
                 key={option.id}
                 className={[
                   'astra-option',
-                  isSelected
-                    ? 'astra-option--selected'
-                    : option.excluded
-                      ? 'astra-option--excluded'
-                      : '',
+                  state ? `astra-option--${state}` : '',
                 ]
                   .filter(Boolean)
                   .join(' ')}
-                title={option.excluded}
                 aria-current={isSelected ? 'true' : undefined}
               >
                 <span className="astra-option__label">
                   {option.label ?? option.id}
                 </span>
+                {option.excluded ? (
+                  <div className="astra-option__reason">
+                    <Prose text={option.excluded} />
+                  </div>
+                ) : null}
               </li>
             );
           })}
@@ -178,6 +186,7 @@ export const AstraDecision: React.FC<{ node: GenericNode }> = ({ node }) => {
                 insight={insight}
                 analysis={analysis}
                 publication={publication}
+                universe={universe}
               />
             ) : null;
           })}

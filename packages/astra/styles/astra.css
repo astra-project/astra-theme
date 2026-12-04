@@ -688,14 +688,16 @@ hr.astra-rule {
 /* Non-selected option — dimmed, NOT struck through: alternatives are usually
    legitimate sensitivity variants (MultiGrid, polynomial broadband), and a
    strikethrough reads as "wrong/invalid". Reserve the strike for options the
-   author explicitly excluded (an `excluded_reason` is present). */
+   author explicitly excluded (the option's `excluded` reason is shown). */
+.astra-option--alternative,
 .astra-option--excluded {
   opacity: 0.72;
 }
+.astra-option--alternative .astra-option__label,
 .astra-option--excluded .astra-option__label {
   color: var(--astra-muted);
 }
-.astra-option--excluded:has(.astra-option__reason) .astra-option__label {
+.astra-option--excluded .astra-option__label {
   text-decoration: line-through;
   text-decoration-color: var(--astra-faint);
   text-decoration-thickness: 1px;
@@ -903,7 +905,7 @@ hr.astra-rule {
   margin: 0.4rem 0 0.6rem;
 }
 
-.astra-finding__notes {
+.astra-finding__description {
   font-size: 15px;
   color: var(--astra-ink-soft);
 }
@@ -1084,6 +1086,11 @@ hr.astra-rule {
 /* The source/recipe line under a registry description: its own dimmed line
    (not run-on with the prose), wrapping anywhere so an unbreakable
    /global/cfs/… path cannot widen the column. */
+.astra-ds__path {
+  font-size: 12px;
+  word-break: break-all;
+}
+
 .astra-ds__source {
   display: block;
   margin-top: 0.35rem;

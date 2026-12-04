@@ -23,6 +23,9 @@ describe('arxivIdFromDoi', () => {
       '2402.14070',
     );
     expect(arxivIdFromDoi('doi: 10.48550/arXiv.2402.14070')).toBe('2402.14070');
+    expect(
+      arxivIdFromDoi('doi: https://doi.org/10.48550/arXiv.2402.14070'),
+    ).toBe('2402.14070');
   });
 
   it('rejects every other DOI and malformed identifiers', () => {

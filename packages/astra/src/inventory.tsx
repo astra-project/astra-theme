@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { Inventory, type InventoryProps } from '@astra-spec/ui/views';
+import { analysisTitle } from '@astra-spec/ui/model';
 import { DetailDialog } from '@astra-spec/ui/primitives';
 import type { AstraPublication } from '@astra-spec/mystra/publication';
 import { useAstraColorScheme } from './themeScope';
@@ -62,7 +63,7 @@ export function AstraInventory({
     >
       <DetailDialog
         className="astra-inventory-dialog"
-        title={publication.activeAnalysis.label ?? 'Analysis'}
+        title={analysisTitle(publication.activeAnalysis)}
         kindLabel="Inventory"
         onClose={close}
         closeLabel="Close inventory"

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { analysisTitle } from '@astra-spec/ui/model';
 import type { GenericNode } from 'myst-common';
 
 import {
@@ -52,7 +53,7 @@ export const AstraSubanalysis: React.FC<{ node: GenericNode }> = ({ node }) => {
   }
 
   const { analysis, href } = located;
-  const name = analysis.label ?? (analysis.key || 'Analysis');
+  const name = analysisTitle(analysis);
   const counts = `${plural(analysis.decisions.length, 'decision')} · ${plural(
     analysis.outputs.length,
     'output',

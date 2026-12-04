@@ -84,6 +84,8 @@ describe('buildDoiCiteIndex / normalizeDoi', () => {
     // Tolerant of URL / doi:-prefixed / case-varying store strings.
     expect(normalizeDoi(`https://doi.org/${DOI}`)).toBe(normalizeDoi(DOI));
     expect(normalizeDoi(`doi: ${DOI.toUpperCase()}`)).toBe(normalizeDoi(DOI));
+    expect(normalizeDoi(`doi: https://doi.org/${DOI}`)).toBe(normalizeDoi(DOI));
+    expect(normalizeDoi(`https://doi.org/ ${DOI} `)).toBe(normalizeDoi(DOI));
   });
 
   it('falls back to the cite node identifier when the cite table lacks a doi', () => {

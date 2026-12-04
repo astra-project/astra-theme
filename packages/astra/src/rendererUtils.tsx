@@ -1,13 +1,12 @@
 import { useBaseurl } from '@myst-theme/providers';
 import { previewHref } from './viewerTransport';
 import * as React from 'react';
-import type {
-  Analysis,
-  Input,
-  Output,
-  Decision,
-  Insight,
-} from '@astra-spec/sdk/reports';
+import type { Analysis } from '@astra-spec/sdk/reports';
+import {
+  locateRecord,
+  type LocatedRecord,
+  type RecordKind,
+} from '@astra-spec/ui/model';
 import type { GenericNode } from 'myst-common';
 import { MyST } from 'myst-to-react';
 
@@ -31,22 +30,43 @@ export function stringMetadata(
   return typeof value === 'string' && value.trim() ? value : undefined;
 }
 
-/** A placed request can select a universe independently of its page. */
-export function publicationForMetadata(
-  publication: AstraPublication | undefined,
+/**
+ * The universe a placed request is read in: the page's unless the node names
+ * its own. The publication itself is never copied, so its identity stays stable
+ * for memoized consumers. Undefined when the node names an unknown universe.
+ */
+export function requestUniverse(
+  publication: AstraPublication,
   metadata: AstraNodeMetadata | undefined,
-): AstraPublication | undefined {
-  if (!publication) return undefined;
+): { universe: string | undefined } | undefined {
   const universe = metadata?.universe;
-  if (universe === undefined) return publication;
+  if (universe === undefined) return { universe: publication.universe };
   if (
     typeof universe !== 'string' ||
     publication.index.elementByRef.get(universe)?.collection !== 'universes'
   )
     return undefined;
-  return universe === publication.universe
-    ? publication
-    : { ...publication, universe };
+  return { universe };
+}
+
+/** The page publication and the universe a placed node is read in. */
+export interface AstraRequest {
+  publication: AstraPublication;
+  universe: string | undefined;
+}
+
+export function useAstraRequest(
+  metadata: AstraNodeMetadata | undefined,
+): AstraRequest | undefined {
+  const publication = useAstraPublication();
+  if (!publication) return undefined;
+  const request = requestUniverse(publication, metadata);
+  return request && { publication, universe: request.universe };
+}
+
+/** A universe ref's own id: `calibration.universes.c000` → `c000`. */
+export function universeId(universeRef: string): string {
+  return universeRef.slice(universeRef.lastIndexOf('.') + 1);
 }
 
 /**
@@ -55,10 +75,10 @@ export function publicationForMetadata(
  */
 export function displayScope(
   scope: string | undefined,
-  universeId: string | undefined,
+  universeRef: string | undefined,
 ): string | undefined {
-  if (!scope || !universeId) return scope || undefined;
-  const escaped = universeId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (!scope || !universeRef) return scope || undefined;
+  const escaped = universeId(universeRef).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const clause = new RegExp(
     `\\s*(?:[,;:\u2014\u2013-]|\\b(?:under|in|for)\\s+the\\b)?\\s*(?:the\\s+)?${escaped}\\s+universe\\b`,
     'gi',
@@ -127,30 +147,13 @@ export function NeutralNode({
   return <MyST ast={clone} />;
 }
 
-export type RecordKind =
-  | 'input'
-  | 'output'
-  | 'decision'
-  | 'finding'
-  | 'prior_insight';
-interface RecordTypes {
-  input: Input;
-  output: Output;
-  decision: Decision;
-  finding: Insight;
-  prior_insight: Insight;
-}
-const RECORD_COLLECTIONS = {
-  input: 'inputs',
-  output: 'outputs',
-  decision: 'decisions',
-  finding: 'findings',
-  prior_insight: 'prior_insights',
-} as const;
+/** The SDK element type astra-ui's locateRecord returns for a record kind. */
+export type RecordOf<K extends RecordKind> = (LocatedRecord & {
+  kind: K;
+})['record'];
 
-export interface LocatedRecord<K extends RecordKind> {
-  publication: AstraPublication;
-  record: RecordTypes[K];
+export interface LocatedAstraRecord<K extends RecordKind> extends AstraRequest {
+  record: RecordOf<K>;
   analysis: Analysis;
 }
 
@@ -158,18 +161,17 @@ export interface LocatedRecord<K extends RecordKind> {
 export function useAstraRecord<K extends RecordKind>(
   node: GenericNode,
   kind: K,
-): LocatedRecord<K> | undefined {
-  const current = useAstraPublication();
+): LocatedAstraRecord<K> | undefined {
   const metadata = astraNodeMetadata(node);
-  const publication = publicationForMetadata(current, metadata);
-  if (!publication || metadata?.kind !== kind) return undefined;
+  const request = useAstraRequest(metadata);
+  if (!request || metadata?.kind !== kind) return undefined;
   const ref = stringMetadata(metadata, 'ref');
-  const entry = ref ? publication.index.elementByRef.get(ref) : undefined;
-  if (!entry || entry.collection !== RECORD_COLLECTIONS[kind]) return undefined;
+  const located = ref ? locateRecord(request.publication.index, ref) : undefined;
+  if (located?.kind !== kind) return undefined;
   return {
-    publication,
-    record: entry.element as RecordTypes[K],
-    analysis: entry.analysis,
+    ...request,
+    record: located.record as RecordOf<K>,
+    analysis: located.analysis,
   };
 }
 
@@ -182,8 +184,7 @@ export function analysisKeyMetadata(
     : undefined;
 }
 
-export interface LocatedAnalysis {
-  publication: AstraPublication;
+export interface LocatedAnalysis extends AstraRequest {
   analysis: Analysis;
   href?: string;
 }
@@ -192,22 +193,21 @@ export interface LocatedAnalysis {
 export function useAstraAnalysis(
   node: GenericNode,
 ): LocatedAnalysis | undefined {
-  const current = useAstraPublication();
   const baseurl = useBaseurl();
   const metadata = astraNodeMetadata(node);
-  const publication = publicationForMetadata(current, metadata);
-  if (!publication || metadata?.kind !== 'analysis') return undefined;
+  const request = useAstraRequest(metadata);
+  if (!request || metadata?.kind !== 'analysis') return undefined;
   const analysisKey = analysisKeyMetadata(metadata);
   const analysis =
     analysisKey === undefined
       ? undefined
-      : publication.index.analysisByKey.get(analysisKey);
+      : request.publication.index.analysisByKey.get(analysisKey);
   if (!analysis) return undefined;
   const href = previewHref(
     safeNavigationHref(stringMetadata(metadata, 'href')),
     baseurl,
   );
-  return { publication, analysis, ...(href ? { href } : {}) };
+  return { ...request, analysis, ...(href ? { href } : {}) };
 }
 
 /** Relative or explicit HTTP(S) navigation only. */

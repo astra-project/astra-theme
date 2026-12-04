@@ -29,8 +29,8 @@ export const AstraPriorInsight: React.FC<{ node: GenericNode }> = ({
     return <NeutralNode node={node} recognitionClass="astra-prior-insight" />;
   }
 
-  const { publication, record } = located;
-  const scope = displayScope(record.scope, publication.universe);
+  const { universe, record } = located;
+  const scope = displayScope(record.scope, universe);
   const source = primaryLiteratureEvidence(record);
   const quote = source?.quote;
   return (

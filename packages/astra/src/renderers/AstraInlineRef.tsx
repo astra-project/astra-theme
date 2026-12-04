@@ -12,14 +12,13 @@ import { MyST } from 'myst-to-react';
 
 import { AstraCite } from '../cite';
 import { AstraPreviewPopover } from '../preview';
-import { useAstraPublication } from '../publication/AstraPublicationProvider';
 import {
   astraNodeMetadata,
-  publicationForMetadata,
   analysisKeyMetadata,
   nodeClassName,
   safeNavigationHref,
   stringMetadata,
+  useAstraRequest,
 } from '../rendererUtils';
 
 const PREVIEWABLE_RECORD_KINDS = new Set<RecordKind>([
@@ -64,14 +63,14 @@ function tokenSpan(node: GenericNode): React.ReactElement {
 
 /** Rich inline ASTRA references resolved solely through canonical SDK identity. */
 export const AstraInlineRef: React.FC<{ node: GenericNode }> = ({ node }) => {
-  const current = useAstraPublication();
   const baseurl = useBaseurl();
   const metadata = astraNodeMetadata(node);
-  const publication = publicationForMetadata(current, metadata);
+  const request = useAstraRequest(metadata);
   const kind = stringMetadata(metadata, 'kind');
   const token = tokenSpan(node);
 
-  if (!publication || !kind) return token;
+  if (!request || !kind) return token;
+  const { publication, universe } = request;
 
   if (kind === 'analysis') {
     const analysisKey = analysisKeyMetadata(metadata);
@@ -95,6 +94,7 @@ export const AstraInlineRef: React.FC<{ node: GenericNode }> = ({ node }) => {
     return (
       <AstraPreviewPopover
         publication={publication}
+        universeRef={universe}
         entry={{ kind: 'analysis', analysis, ...(href ? { href } : {}) }}
         trigger={trigger}
         triggerClassName={href ? '' : undefined}
@@ -120,6 +120,7 @@ export const AstraInlineRef: React.FC<{ node: GenericNode }> = ({ node }) => {
     <>
       <AstraPreviewPopover
         publication={publication}
+        universeRef={universe}
         entry={{ kind: 'record', record, analysis }}
         trigger={token}
       />
