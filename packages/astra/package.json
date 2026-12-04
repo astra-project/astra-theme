@@ -1,7 +1,7 @@
 {
   "name": "@astra-spec/theme-astra",
   "version": "0.0.16",
-  "description": "The ASTRA overlay for the MyST article and book themes: publication rehydration, ASTRA renderers, shared UI integration and Lightcone branding.",
+  "description": "The ASTRA layer for the MyST article and book themes: publication rehydration, ASTRA renderers and the astra-ui integration.",
   "license": "BSD-3-Clause",
   "type": "module",
   "main": "./src/index.ts",
@@ -27,8 +27,7 @@
   "dependencies": {
     "@astra-spec/mystra": "0.1.0-rc1",
     "@astra-spec/sdk": "0.2.0-rc2",
-    "@astra-spec/ui": "https://pkg.pr.new/astra-project/astra-ui/@astra-spec/ui@ac7306a47cf4cd1e132da023e72efc3ce0db4a8f",
-    "@lightcone-research/brand": "0.0.3",
+    "@astra-spec/ui": "https://pkg.pr.new/astra-project/astra-ui/@astra-spec/ui@2277f651b6162756f4725bdbdfc8726aa7be197d",
     "@myst-theme/providers": "^2.1.1",
     "myst-common": "^1.11.0",
     "myst-to-react": "^2.1.1",

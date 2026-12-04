@@ -167,7 +167,8 @@ describe('AstraPreviewCite', () => {
     expect(nested).toHaveClass('exclude-from-outline', 'astra-citation-preview');
     const portal = nested.closest('[data-slot="preview-popover-portal"]');
     expect(portal).toHaveClass('astra-citation-preview-portal');
-    expect(portal).toHaveAttribute('data-astra-color-scheme', 'light');
+    expect(portal).toHaveClass('astra-ui');
+    expect(portal).not.toHaveAttribute('data-astra-color-scheme');
     const document = nested.querySelector('.hover-document');
     expect(document).toHaveClass(
       'article',

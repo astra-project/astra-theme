@@ -23,7 +23,6 @@ import type { GenericNode, References } from 'myst-common';
 import { useReferences, useSiteManifest } from '@myst-theme/providers';
 import { MyST } from 'myst-to-react';
 
-import { useAstraColorScheme } from './themeScope';
 
 /**
  * Normalize a raw DOI to a key. Tolerates a `doi:` label, a doi.org URL, or
@@ -183,7 +182,6 @@ export const AstraPreviewCite: React.FC<AstraPreviewCiteProps> = ({
   parenthetical,
 }) => {
   const references = useReferences();
-  const scheme = useAstraColorScheme();
   const citeNode = useCiteNodeForDoi(
     doi,
     parenthetical ? 'parenthetical' : 'narrative',
@@ -230,11 +228,7 @@ export const AstraPreviewCite: React.FC<AstraPreviewCiteProps> = ({
           kind="paper"
           openDelay={300}
           className="exclude-from-outline astra-citation-preview"
-          portalProps={{
-            className: 'astra-citation-preview-portal',
-            'data-lightcone-color-scheme': scheme,
-            'data-astra-color-scheme': scheme,
-          }}
+          portalProps={{ className: 'astra-citation-preview-portal' }}
         >
           <div
             className="hover-document article w-[500px] sm:max-w-[500px] p-3"

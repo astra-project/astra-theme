@@ -18,7 +18,6 @@ import { doiCiteTitles } from '../cite';
 import { AstraInventory } from '../inventory';
 import { citedPaperMetadata, type PaperTitles } from '../papers';
 import { usePdfJsLoader } from '../pdf';
-import { AstraThemeScope, useAstraColorScheme } from '../themeScope';
 import {
   findAstraPublication,
   type AstraPublication,
@@ -109,7 +108,6 @@ function AstraPublicationBoundary({
   paperTitles: PaperTitles;
   loadPdfJs: PdfJsLoader | undefined;
 }) {
-  const scheme = useAstraColorScheme();
   const details = useDetailStack();
   const previousPublication = React.useRef(publication);
   const publicationChanged = previousPublication.current !== publication;
@@ -155,12 +153,7 @@ function AstraPublicationBoundary({
         )}
         {publication && activeDetail
           ? createPortal(
-              <div
-                className="lightcone-brand astra-ui astra-isolate"
-                data-lightcone-color-scheme={scheme}
-                data-astra-color-scheme={scheme}
-                style={{ display: 'contents' }}
-              >
+              <div className="astra-ui astra-isolate" style={{ display: 'contents' }}>
                 <RecordDialog
                   entry={activeDetail}
                   document={publication.document}
@@ -211,15 +204,13 @@ export function AstraPublicationProvider({
   }, [references, mdast]);
 
   return (
-    <AstraThemeScope>
-      <AstraPublicationBoundary
-        publication={publication}
-        paperTitles={paperTitles}
-        loadPdfJs={loadPdfJs}
-      >
-        {children}
-      </AstraPublicationBoundary>
-    </AstraThemeScope>
+    <AstraPublicationBoundary
+      publication={publication}
+      paperTitles={paperTitles}
+      loadPdfJs={loadPdfJs}
+    >
+      {children}
+    </AstraPublicationBoundary>
   );
 }
 

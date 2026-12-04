@@ -20,7 +20,6 @@ import {
   type AstraPublication,
 } from './publication/AstraPublicationProvider';
 import { displayScope } from './rendererUtils';
-import { useAstraColorScheme } from './themeScope';
 
 export interface AstraPreviewPopoverProps {
   publication: AstraPublication;
@@ -115,8 +114,9 @@ function withDetailInteraction(
 
 /**
  * The single MyST host adapter around astra-ui's positioning-agnostic preview.
- * It supplies verified assets, resolved citations, nested previews and portal
- * brand/scheme scope without duplicating any record-card implementation.
+ * It supplies verified assets, resolved citations and nested previews without
+ * duplicating any record-card implementation. The portal takes its tokens and
+ * colour scheme from the page root, like every astra-ui island.
  */
 export function AstraPreviewPopover({
   publication,
@@ -126,7 +126,6 @@ export function AstraPreviewPopover({
   triggerClassName = 'astra-ref-trigger',
   openDetailsOnTrigger = true,
 }: AstraPreviewPopoverProps) {
-  const scheme = useAstraColorScheme();
   const details = useAstraPublicationDetails();
   const renderArtifact = React.useMemo(
     () => createAstraArtifactRenderer(publication),
@@ -180,12 +179,10 @@ export function AstraPreviewPopover({
       kind={kind}
       label={`${entryTitle(entry)} ${spokenKind} preview`}
       portalProps={{
-        className: 'lightcone-brand astra-isolate',
+        className: 'astra-isolate',
         'data-entry-kind': entry.kind,
         'data-value-product':
           entry.kind === 'value' && entry.product ? '' : undefined,
-        'data-lightcone-color-scheme': scheme,
-        'data-astra-color-scheme': scheme,
       }}
     >
       <LabelsProvider labels={PREVIEW_LABELS}>

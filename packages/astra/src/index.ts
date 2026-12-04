@@ -1,9 +1,10 @@
 /**
- * @astra-spec/theme-astra — barrel for the ASTRA overlay.
+ * @astra-spec/theme-astra: the ASTRA layer for the MyST article and book themes.
  *
- * The themes merge the renderer map in `app/root.tsx` and mount the publication
- * provider around article content. The provider opts the existing document
- * root into the brand tokens; shared UI portals repeat that scope explicitly.
+ * A theme merges `ASTRA_RENDERERS` in `app/root.tsx`, imports `styles/astra.css`
+ * after its own stylesheet and wraps each page in `AstraPublicationProvider`.
+ * astra-ui declares its tokens on the page root and follows MyST's `dark`
+ * class, so nothing here manages the colour scheme.
  */
 export { ASTRA_RENDERERS } from './renderers';
 export {
@@ -12,12 +13,4 @@ export {
   useAstraPublication,
 } from './publication/AstraPublicationProvider';
 export type { AstraPublication } from './publication/AstraPublicationProvider';
-export {
-  ASTRA_THEME_ATTRIBUTES,
-  AstraThemeScope,
-  LIGHTCONE_BRAND_CLASS,
-  useAstraColorScheme,
-} from './themeScope';
-export type { AstraColorScheme, AstraThemeScopeProps } from './themeScope';
-
 export { PreviewReload } from './viewerTransport';

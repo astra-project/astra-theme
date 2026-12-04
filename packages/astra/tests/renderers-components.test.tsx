@@ -520,10 +520,10 @@ describe('canonical SDK-backed ASTRA renderers', () => {
     ).toBeTruthy();
     expect(preview.querySelector('.astra-ref-trigger')).toBeNull();
     const portal = preview.closest('[data-slot="preview-popover-portal"]');
-    expect(portal).toHaveClass('lightcone-brand');
+    // The portal inherits the page's tokens and scheme from the root.
+    expect(portal).toHaveClass('astra-ui', 'astra-isolate');
     expect(portal).toHaveAttribute('data-entry-kind', 'record');
-    expect(portal).toHaveAttribute('data-lightcone-color-scheme', 'light');
-    expect(portal).toHaveAttribute('data-astra-color-scheme', 'light');
+    expect(portal).not.toHaveAttribute('data-astra-color-scheme');
   });
 
   it('retains the released prior-insight preview label', async () => {
@@ -658,15 +658,10 @@ describe('canonical SDK-backed ASTRA renderers', () => {
       name: 'Covariance source',
     });
     const dialogScope = decisionDialog.parentElement;
-    expect(dialogScope).toHaveClass(
-      'lightcone-brand',
-      'astra-ui',
-      'astra-isolate',
-    );
+    expect(dialogScope).toHaveClass('astra-ui', 'astra-isolate');
     expect(dialogScope?.closest('article')).toBeNull();
     expect(dialogScope).toHaveStyle({ display: 'contents' });
-    expect(dialogScope).toHaveAttribute('data-lightcone-color-scheme', 'light');
-    expect(dialogScope).toHaveAttribute('data-astra-color-scheme', 'light');
+    expect(dialogScope).not.toHaveAttribute('data-astra-color-scheme');
     expect(decisionDialog.closest('.astra-ui')).toBe(dialogScope);
     expect(
       document.querySelectorAll('dialog[data-slot="dialog"]'),

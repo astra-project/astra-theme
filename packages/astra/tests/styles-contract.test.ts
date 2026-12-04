@@ -67,24 +67,31 @@ function emittedClasses(): Map<string, string> {
 const UNSTYLED_BY_DESIGN = new Set(['astra-ref--value', 'astra-ref--decision']);
 
 describe('shared ASTRA stylesheet contract', () => {
-  it('loads the published brand adapter before astra-ui views', () => {
-    const brandImport =
-      '@import "@lightcone-research/brand/adapters/astra.css";';
-    const uiImport = '@import "@astra-spec/ui/views.css";';
-
-    expect(css.indexOf(brandImport)).toBe(0);
-    expect(css.indexOf(uiImport)).toBeGreaterThan(css.indexOf(brandImport));
-    expect(css.indexOf(uiImport)).toBeLessThan(css.indexOf(':root'));
+  it('loads astra-ui, then maps MyST onto its roles', () => {
+    const imports = [...css.matchAll(/^@import\s+"([^"]+)";/gm)].map(([, sheet]) => sheet);
+    expect(imports).toEqual(['@astra-spec/ui/styles.css', '@astra-spec/ui/isolate.css']);
+    expect(css.indexOf('@import')).toBeLessThan(css.search(/^:root \{/m));
+    for (const token of ['bg', 'text', 'link', 'border', 'surface']) {
+      expect(css).toMatch(new RegExp(`--myst-color-${token}: var\\(--astra-color-`));
+    }
   });
 
-  it('delegates UI appearance to the shared packages', () => {
-    expect(css).toContain('@import "@astra-spec/ui/isolate.css";');
+  it('uses astra-ui role tokens, with no brand, specificity or scheme workarounds', () => {
+    const uiTokens = readFileSync(
+      createRequire(entry).resolve('@astra-spec/ui/styles/tokens.css'),
+      'utf8',
+    );
+    const declared = new Set(
+      [...`${uiTokens}\n${css}`.matchAll(/(--astra-[a-z0-9-]+)\s*:/g)].map(([, name]) => name),
+    );
+    const undeclared = [...css.matchAll(/var\((--astra-[a-z0-9-]+)/g)]
+      .map(([, name]) => name)
+      .filter((name) => !declared.has(name));
+    expect([...new Set(undeclared)]).toEqual([]);
+    expect(css).not.toMatch(/--astra-brand-|lightcone|:root:root|!important|data-astra-color-scheme/);
     expect(css).not.toMatch(/--astra-font-size(?:-|:)/);
     expect(css).not.toContain('.astra-record-preview__header');
     expect(css).not.toContain('.astra-ref::before');
-    expect(css).toContain('--astra-serif: var(--lc-font-body);');
-    expect(css).toContain('--astra-mono: var(--lc-font-mono);');
-    expect(css).toContain('--astra-c-finding: var(--astra-color-kind-finding);');
   });
 
   it('styles every class the renderers emit', () => {

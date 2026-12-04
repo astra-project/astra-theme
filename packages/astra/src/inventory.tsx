@@ -4,7 +4,6 @@ import { Inventory, type InventoryProps } from '@astra-spec/ui/views';
 import { analysisTitle } from '@astra-spec/ui/model';
 import { DetailDialog } from '@astra-spec/ui/primitives';
 import type { AstraPublication } from '@astra-spec/mystra/publication';
-import { useAstraColorScheme } from './themeScope';
 
 const INVENTORY_HASH = '#astra-inventory';
 // React bubbles these through ancestors even though their DOM types only
@@ -30,7 +29,6 @@ export function AstraInventory({
 }: Pick<InventoryProps, 'renderArtifact' | 'paperMetadata' | 'loadPdfJs'> & {
   publication: AstraPublication;
 }) {
-  const scheme = useAstraColorScheme();
   const hash = React.useSyncExternalStore(
     subscribe,
     () => window.location.hash,
@@ -56,11 +54,7 @@ export function AstraInventory({
   };
   // Keep publication prose styles from leaking into this page-level dialog.
   return createPortal(
-    <div
-      className="lightcone-brand astra-ui astra-isolate"
-      data-lightcone-color-scheme={scheme}
-      data-astra-color-scheme={scheme}
-    >
+    <div className="astra-ui astra-isolate">
       <DetailDialog
         className="astra-inventory-dialog"
         title={analysisTitle(publication.activeAnalysis)}

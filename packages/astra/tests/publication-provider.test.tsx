@@ -76,7 +76,8 @@ describe('AstraPublicationProvider', () => {
     expect(screen.getByTestId('publication')).toHaveTextContent('explicit');
     expect(container.firstElementChild?.tagName).toBe('OUTPUT');
     expect(container.children).toHaveLength(1);
-    expect(document.documentElement).toHaveClass('lightcone-brand');
+    // astra-ui's tokens live on the root already; the provider leaves it alone.
+    expect(document.documentElement.getAttributeNames()).toEqual([]);
   });
 
   it('decodes its mdast input for consumers', () => {
