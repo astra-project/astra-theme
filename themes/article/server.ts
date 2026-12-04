@@ -4,6 +4,7 @@ import express from 'express';
 import morgan from 'morgan';
 import getPort from 'get-port';
 import path from 'node:path';
+import { mystraViewer } from '@astra-spec/theme-astra/viewer';
 
 // Test for old mystmd builds that set MODE==="static"
 if (process.env.MODE === 'static') {
@@ -34,6 +35,9 @@ const PORT =
 
 // console.log(`Starting ${IS_PRODUCTION ? 'production' : 'development'} server`);
 
+// Before the server build loads: under the MySTRA viewer this sets BASE_URL.
+const viewer = mystraViewer(process.env);
+
 const viteDevServer = IS_PRODUCTION
   ? undefined
   : await import('vite').then((vite) =>
@@ -43,9 +47,11 @@ const viteDevServer = IS_PRODUCTION
     );
 
 type ServerBuild = Awaited<typeof import('virtual:react-router/server-build')>;
-const serverBuild: ServerBuild = viteDevServer
-  ? ((await viteDevServer.ssrLoadModule('virtual:react-router/server-build')) as any)
-  : await import('virtual:react-router/server-build');
+const serverBuild: ServerBuild = viewer.rebase(
+  viteDevServer
+    ? ((await viteDevServer.ssrLoadModule('virtual:react-router/server-build')) as any)
+    : await import('virtual:react-router/server-build'),
+);
 
 const reactRouterHandler = createRequestHandler({
   build: serverBuild,
@@ -54,6 +60,7 @@ const reactRouterHandler = createRequestHandler({
 const app = express();
 app.use(compression());
 app.use(morgan('tiny'));
+app.use(viewer.middleware);
 if (viteDevServer) {
   app.use(viteDevServer.middlewares);
 } else {

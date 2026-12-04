@@ -13,7 +13,12 @@ export default defineConfig(({ mode }) => {
     ssr: {
       noExternal: mode == 'production' ? true : undefined,
     },
-    resolve: { tsconfigPaths: true }
+    resolve: { tsconfigPaths: true },
+    // Browser files refer to each other relatively, so a server can move the
+    // site under another path at runtime (see @astra-spec/theme-astra/viewer).
+    experimental: {
+      renderBuiltUrl: (_filename, { ssr }) => (ssr ? undefined : { relative: true }),
+    },
   };
   const overrideConfig =
     // HTML builds are a distinct build target from the regular server app
