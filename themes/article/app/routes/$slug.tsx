@@ -17,6 +17,7 @@ import { useLoaderData } from 'react-router';
 import type { SiteManifest } from 'myst-config';
 import { ArticlePageAndNavigation } from '../components/ArticlePageAndNavigation';
 import { ArticlePage } from '../components/ArticlePage';
+import { AstraPublicationProvider } from '@astra-spec/theme-astra';
 import { ComputeOptionsProvider } from '@myst-theme/jupyter';
 import { ProjectProvider, useBaseurl } from '@myst-theme/providers';
 import { ThebeLoaderAndServer } from '@myst-theme/jupyter';
@@ -93,7 +94,9 @@ export default function Page({ loaderData }: Route.ComponentProps) {
           features={{ notebookCompute: false, figureCompute: true, launchBinder: true }}
         >
           <ThebeLoaderAndServer baseurl={baseurl ?? ''}>
-            <ArticlePage article={article} />
+            <AstraPublicationProvider mdast={article.mdast} references={article.references}>
+              <ArticlePage article={article} />
+            </AstraPublicationProvider>
           </ThebeLoaderAndServer>
         </ComputeOptionsProvider>
       </ProjectProvider>

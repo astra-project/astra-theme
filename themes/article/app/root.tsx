@@ -1,6 +1,7 @@
 import type { LinksFunction, LoaderFunction } from 'react-router';
 import '~/styles/app.css';
 import 'thebe-core/dist/lib/thebe-core.css';
+import '@astra-spec/theme-astra/styles/astra.css';
 import { getConfig } from '~/utils/loaders.server';
 import { type SiteLoader } from '@myst-theme/common';
 import { normalizeBaseURL } from '@myst-theme/common';
@@ -17,11 +18,13 @@ import type { NodeRenderers } from '@myst-theme/providers';
 import { mergeRenderers } from '@myst-theme/providers';
 import { JUPYTER_RENDERERS } from '@myst-theme/jupyter';
 import { ANY_RENDERERS } from '@myst-theme/anywidget';
+import { ASTRA_RENDERERS, PreviewReload } from '@astra-spec/theme-astra';
 
 const RENDERERS: NodeRenderers = mergeRenderers([
   defaultRenderers,
   JUPYTER_RENDERERS,
   ANY_RENDERERS,
+  ASTRA_RENDERERS,
 ]);
 
 export const links: LinksFunction = () => {
@@ -46,16 +49,25 @@ export const loader: LoaderFunction = async ({}): Promise<SiteLoader> => {
     CONTENT_CDN_PORT: process.env.CONTENT_CDN_PORT ?? 3100,
     STATIC_BUILD: !!import.meta.env.VITE_BUILD_HTML,
     BASE_URL: baseURL,
+    MYSTRA_RELOAD_URL: process.env.MYSTRA_RELOAD_URL,
   };
   return data;
 };
 
 export default function App() {
-  const { config, CONTENT_CDN_PORT, STATIC_BUILD, BASE_URL } = useLoaderData<SiteLoader>();
+  const { config, CONTENT_CDN_PORT, STATIC_BUILD, BASE_URL, MYSTRA_RELOAD_URL } = useLoaderData<
+    SiteLoader & { MYSTRA_RELOAD_URL?: string }
+  >();
   return (
     <Document
       config={config}
-      scripts={STATIC_BUILD ? undefined : <ContentReload port={CONTENT_CDN_PORT} />}
+      scripts={
+        STATIC_BUILD ? undefined : MYSTRA_RELOAD_URL ? (
+          <PreviewReload url={MYSTRA_RELOAD_URL} />
+        ) : (
+          <ContentReload port={CONTENT_CDN_PORT} />
+        )
+      }
       staticBuild={STATIC_BUILD}
       baseurl={BASE_URL}
       top={0}

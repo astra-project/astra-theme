@@ -408,6 +408,7 @@
       "name": "@myst-theme/article",
       "version": "2.1.1",
       "dependencies": {
+        "@astra-spec/theme-astra": "workspace:*",
         "@heroicons/react": "^2.0.18",
         "@myst-theme/anywidget": "^2.1.1",
         "@myst-theme/common": "^2.1.1",
@@ -460,6 +461,7 @@
       "name": "@myst-theme/book",
       "version": "2.1.1",
       "dependencies": {
+        "@astra-spec/theme-astra": "workspace:*",
         "@heroicons/react": "^2.0.18",
         "@myst-theme/anywidget": "^2.1.1",
         "@myst-theme/common": "^2.1.1",

@@ -23,6 +23,7 @@ import {
 } from '@myst-theme/providers';
 import { ComputeOptionsProvider, ThebeLoaderAndServer } from '@myst-theme/jupyter';
 import { ArticlePage } from '../components/ArticlePage.js';
+import { AstraPublicationProvider } from '@astra-spec/theme-astra';
 import { Footer } from '../components/Footer.js';
 import { Banner } from '../components/Banner.js';
 import { SidebarFooter } from '../components/SidebarFooter.js';
@@ -205,7 +206,12 @@ export default function Page({ loaderData }: Route.ComponentProps) {
               ref={container}
               className="article-grid subgrid-gap col-screen article content"
             >
-              <ArticlePage article={loaderData.page} hide_all_footer_links={hide_footer_links} />
+              <AstraPublicationProvider
+                mdast={loaderData.page.mdast}
+                references={loaderData.page.references}
+              >
+                <ArticlePage article={loaderData.page} hide_all_footer_links={hide_footer_links} />
+              </AstraPublicationProvider>
             </article>
           </ThebeLoaderAndServer>
         </ComputeOptionsProvider>

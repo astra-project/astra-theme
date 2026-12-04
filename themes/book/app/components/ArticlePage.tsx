@@ -29,6 +29,7 @@ import {
   useComputeOptions,
 } from '@myst-theme/jupyter';
 import { MyST } from 'myst-to-react';
+import { AstraInventoryLink } from '@astra-spec/theme-astra';
 import { FrontmatterBlock } from '@myst-theme/frontmatter';
 import type { SiteAction } from 'myst-config';
 import type { TemplateOptions } from '../types.js';
@@ -116,7 +117,9 @@ export const ArticlePage = React.memo(function ({
                 className="relative mt-7"
                 maxdepth={outline_maxdepth}
                 isMargin={isOutlineMargin}
-              />
+              >
+                <AstraInventoryLink />
+              </DocumentOutline>
             </div>
           )}
           {compute?.enabled &&

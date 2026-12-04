@@ -28,6 +28,7 @@ import type { GenericParent } from 'myst-common';
 import { copyNode } from 'myst-common';
 import { SourceFileKind } from 'myst-spec-ext';
 import { MyST } from 'myst-to-react';
+import { AstraInventoryLink } from '@astra-spec/theme-astra';
 
 const TOP_OFFSET = 24;
 
@@ -86,6 +87,7 @@ export function Article({
                 title="In this article"
               >
                 <SupportingDocuments />
+                <AstraInventoryLink />
               </DocumentOutline>
             </div>
           )}
