@@ -10,12 +10,7 @@
     ".": "./src/index.ts",
     "./styles/astra.css": "./styles/astra.css"
   },
-  "bin": {
-    "copy-pdfjs-assets": "./scripts/copy-pdfjs-assets.mjs",
-    "relativize-css-assets": "./scripts/relativize-css-assets.mjs"
-  },
   "files": [
-    "scripts",
     "src",
     "styles"
   ],
@@ -48,6 +43,7 @@
     "jsdom": "^29.1.1",
     "myst-spec-ext": "^1.11.0",
     "typescript": "^5.4.0",
+    "vite": "^8.0.0",
     "vitest": "^2.1.9"
   }
 }

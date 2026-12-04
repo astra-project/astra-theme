@@ -18,7 +18,7 @@ import { doiCiteTitles } from '../cite';
 import { SparklesIcon } from '../icons';
 import { AstraInventory } from '../inventory';
 import { citedPaperMetadata, type PaperTitles } from '../papers';
-import { usePdfJsLoader } from '../pdf';
+import { loadPdfJs as loadSitePdfJs } from '../pdf';
 import {
   findAstraPublication,
   type AstraPublication,
@@ -136,8 +136,7 @@ function AstraPublicationBoundary({
         : undefined,
     [publication, paperTitles],
   );
-  const siteLoader = usePdfJsLoader();
-  const loadPdfJs = explicitLoader ?? siteLoader;
+  const loadPdfJs = explicitLoader ?? loadSitePdfJs;
   const activeDetail = publicationChanged ? undefined : details.active;
 
   return (
