@@ -1,19 +1,19 @@
-The built themes include font software distributed by
-@lightcone-research/brand:
+The built themes include font software from @astra-spec/brand, which
+@astra-spec/ui uses for its default faces:
 
 Alegreya
-Copyright 2011 The Alegreya Project Authors
-(https://github.com/huertatipografica/Alegreya)
+Copyright 2011 The Alegreya Project Authors (https://github.com/huertatipografica/Alegreya)
 
 Newsreader
-Copyright 2020 The Newsreader Project Authors
-(http://github.com/productiontype/Newsreader)
+Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)
 
 Quattrocento
-Copyright (c) 2012, Pablo Impallari (www.impallari.com), Igino Marini
-(www.ikern.com), and Brenda Gallo, with Reserved Font Name Quattrocento.
+Copyright (c) 2012, Pablo Impallari (www.impallari.com|impallari@gmail.com), Copyright (c) 2012, Igino Marini. (www.ikern.com|mail@iginomarini.com), Copyright (c) 2012, Brenda Gallo. (gbrenda1987@gmail.com), with Reserved Font Name Quattrocento.
 
-Each font is licensed under the following terms:
+As @astra-spec/brand ships them for the web, Alegreya and Newsreader are each
+split into a Latin file and a file with their other characters, and
+Newsreader's optical size is fixed at 16; Quattrocento is unchanged. Each font
+is licensed under the following terms:
 
 -----------------------------------------------------------
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007

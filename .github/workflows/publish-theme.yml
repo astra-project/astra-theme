@@ -1,38 +1,29 @@
 name: Publish themes
 
-# Tag-driven release. Pushing a tag like `v0.0.8` is the ONLY action needed:
-# the tag is the source of truth for the version. For each theme (article,
-# book) this workflow stamps that version, builds the theme, assembles a
-# runnable artifact (template.yml + server.js + minimal runtime package.json +
-# lockfile + build/ + public/), pushes it to the theme's deploy repo mirroring
-# the tag, and attaches a zip to a GitHub Release. A final job commits the
-# version bump back to main.
+# Pushing a tag such as `v0.1.0` publishes both themes at that version. Each is
+# packaged by astra/scripts/package-theme.mjs, pushed to its deploy repository
+# (main mirrors the latest build and the tag pins this one) and attached as a
+# zip to the GitHub release. The version lives in the tag and in the published
+# template.yml; nothing is committed back.
 #
-# The published package.json is a MINIMAL runtime manifest: the Remix build
-# bundles every app/library dependency into build/, so consumers only install
-# the small express server stack — no patches, no legacy-peer-deps.
-#
-# One-time setup:
-#   - Create the deploy repos (empty is fine) listed in the matrix below.
-#   - For each deploy repo, add a deploy key WITH write access and store its
-#     private half as the repo secret named in the matrix (DEPLOY_KEY_BOOK,
-#     DEPLOY_KEY_ARTICLE). The org must allow deploy keys.
+# Each deploy repository needs a deploy key with write access, whose private
+# half is the secret named in the matrix (DEPLOY_KEY_ARTICLE, DEPLOY_KEY_BOOK).
 #
 # Cut a release:
-#   git tag v0.0.8 && git push origin v0.0.8
+#   git tag v0.1.0 && git push origin v0.1.0
 
 on:
   push:
     tags:
-      - "v*"
+      - 'v*'
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing version tag to (re)publish, e.g. v0.0.8"
+        description: 'Existing version tag to (re)publish, e.g. v0.1.0'
         required: true
 
 permissions:
-  contents: write # commit the version bump to main + create the Release
+  contents: write # create the release
 
 env:
   VERSION: ${{ github.event.inputs.tag || github.ref_name }}
@@ -51,90 +42,24 @@ jobs:
             deploy_repo: LightconeResearch/astra-article-theme
             deploy_key: DEPLOY_KEY_ARTICLE
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.VERSION }} # build the exact tagged commit
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 20
-          cache: npm
+          bun-version: latest
 
-      - name: Install dependencies
-        run: npm ci
+      - run: bun install --frozen-lockfile
 
-      - name: Stamp version from tag
-        run: |
-          set -euo pipefail
-          v="${VERSION#v}" # strip leading "v": v0.0.8 -> 0.0.8
-          # Themes, shared overlay, and repository root move in lockstep.
-          npm version "$v" --no-git-tag-version --allow-same-version \
-            --include-workspace-root -w packages/astra -w themes/article -w themes/book
-          sed -i -E "s/^version:.*/version: $v/" themes/${{ matrix.theme }}/template.yml
-          echo "Stamped version $v"
+      - name: Package the template
+        run: node astra/scripts/package-theme.mjs ${{ matrix.theme }} --out dist-publish --version "$VERSION"
 
-      - name: Build theme
-        run: npm run build:${{ matrix.theme }} # → themes/<theme>/{build,public}
-
-      - name: Assemble publish tree
-        run: |
-          set -euo pipefail
-          theme="themes/${{ matrix.theme }}"
-          test -d "$theme/build" && test -d "$theme/public" || { echo "build/ or public/ missing — build failed"; exit 1; }
-          rm -rf dist-publish
-          mkdir -p dist-publish
-          # exactly the set declared in template.yml `files:`, plus the manifest + legal
-          cp "$theme/template.yml" "$theme/server.js" dist-publish/
-          cp -r "$theme/build" "$theme/public" dist-publish/
-          for f in LICENSE NOTICE FONT-LICENSES; do [ -f "$f" ] && cp "$f" dist-publish/; done
-          # Minimal runtime manifest: only what server.js requires — the Remix
-          # build already bundles everything else. Versions are copied from the
-          # theme's package.json so they are the ranges the build was tested with.
-          node - "$theme" <<'EOF'
-          const fs = require('fs');
-          const themeDir = process.argv[2];
-          const theme = JSON.parse(fs.readFileSync(`${themeDir}/package.json`, 'utf8'));
-          const RUNTIME_DEPS = ['@remix-run/express', '@remix-run/node', 'compression', 'express', 'get-port', 'morgan'];
-          const pkg = {
-            name: theme.name,
-            version: theme.version,
-            description: theme.description,
-            license: theme.license,
-            private: true,
-            scripts: { start: 'node ./server.js' },
-            dependencies: Object.fromEntries(RUNTIME_DEPS.map((d) => [d, theme.dependencies[d]])),
-            engines: theme.engines,
-          };
-          fs.writeFileSync('dist-publish/package.json', JSON.stringify(pkg, null, 2) + '\n');
-          EOF
-          # Lockfile so the deploy repo is reproducibly runnable standalone (npm ci).
-          (cd dist-publish && npm install --package-lock-only --ignore-scripts)
-          cat > dist-publish/README.md <<EOF
-          # astra ${{ matrix.theme }} theme (published build)
-
-          This repository holds the **build artifacts** for the ${{ matrix.theme }} flavor of
-          [astra-theme](https://github.com/astra-project/astra-theme), a MyST web theme.
-          It is generated by CI — do not edit by hand. Open issues and PRs against the
-          source repo.
-
-          Use it in a MyST project:
-
-          \`\`\`yaml
-          site:
-            template: https://github.com/${{ matrix.deploy_repo }}.git
-          \`\`\`
-
-          Published from \`${VERSION}\`.
-          EOF
-
-      - name: Push to deploy repo
+      - name: Push to the deploy repository
         env:
           DEPLOY_KEY: ${{ secrets[matrix.deploy_key] }}
         run: |
           set -euo pipefail
-          test -n "${VERSION}" || { echo "VERSION is empty"; exit 1; }
           test -n "${DEPLOY_KEY}" || { echo "secret ${{ matrix.deploy_key }} is not set"; exit 1; }
           key="$RUNNER_TEMP/deploy_key"
           printf '%s\n' "$DEPLOY_KEY" > "$key"
@@ -148,46 +73,16 @@ jobs:
           git commit -q -m "Publish ${VERSION}"
           git branch -M main
           git remote add origin "git@github.com:${{ matrix.deploy_repo }}.git"
-          # main is a clean mirror of the latest build (no accumulating binary history);
-          # each version is preserved as its own tag so users can pin.
+          # main mirrors the latest build without accumulating binary history;
+          # each version keeps its own tag so projects can pin it.
           git push -f origin main
           git tag -f "${VERSION}"
           git push -f origin "refs/tags/${VERSION}"
 
-      - name: Package zip
-        run: |
-          set -euo pipefail
-          ( cd dist-publish && zip -qr "../astra-${{ matrix.theme }}-theme-${VERSION}.zip" . )
+      - name: Package the zip
+        run: (cd dist-publish && zip -qr "../astra-${{ matrix.theme }}-theme-${VERSION}.zip" . -x '.git/*')
 
-      - name: Create release with zip asset
-        uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.VERSION }}
           files: astra-${{ matrix.theme }}-theme-${{ env.VERSION }}.zip
-
-  bump-version:
-    needs: publish
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout main
-        uses: actions/checkout@v4
-        with:
-          ref: main
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Commit version bump to main
-        run: |
-          set -euo pipefail
-          v="${VERSION#v}"
-          npm version "$v" --no-git-tag-version --allow-same-version \
-            --include-workspace-root -w packages/astra -w themes/article -w themes/book
-          sed -i -E "s/^version:.*/version: $v/" themes/*/template.yml
-          npm install --package-lock-only --ignore-scripts # sync workspace versions into the lockfile
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json packages/astra/package.json themes/*/package.json themes/*/template.yml
-          git diff --staged --quiet || (git commit -m "chore: bump version to $v" && git push origin HEAD:main)

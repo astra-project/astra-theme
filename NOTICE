@@ -3,47 +3,31 @@ Copyright (c) 2026, Centre National de la Recherche Scientifique (CNRS) and
 The Regents of the University of California
 Licensed under the BSD 3-Clause License (see LICENSE).
 
-This product includes software from the MyST Theme project
-(https://github.com/jupyter-book/myst-theme), Copyright (c) Curvenote Inc.,
-licensed under the MIT License.
+This repository is built on myst-theme
+(https://github.com/jupyter-book/myst-theme), Copyright (c) 2023 Executable
+Books, licensed under the MIT License (reproduced below). Every file outside
+the paths that astra/upstream.json lists as `owned` comes from myst-theme;
+the upstream files this repository changes are listed there as `modified`.
 
-The themes in this repository are forks of the @myst-theme site themes:
-themes/book derives from @myst-theme/book and themes/article derives from
-@myst-theme/article (both vendored at v1.3.1, with only narrow ASTRA integration
-seams and deployment packaging changes). The following files
-remain under the MIT License:
-
-  themes/*/app/root.tsx
-  themes/*/app/entry.client.tsx
-  themes/*/app/entry.server.tsx
-  themes/*/app/types.ts
-  themes/*/app/routes/**
-  themes/*/app/components/**
-  themes/*/app/utils/**
-  themes/*/styles/**
-  themes/*/server.js
-  themes/*/remix.config.prod.js, themes/*/remix.config.dev.js
-  themes/*/tailwind.config.js, themes/*/tsconfig.json, themes/*/remix.env.d.ts,
-  .eslintrc.js
-
-The themes also depend on the published @myst-theme/* npm packages
-(@myst-theme/site, @myst-theme/providers, myst-to-react, etc.), each under their
-own licenses (MIT), resolved at install time.
+The built themes bundle the dependencies of myst-theme and of the ASTRA
+package, each under its own license.
 
 The built themes include Alegreya, Newsreader, and Quattrocento font software
-from @lightcone-research/brand under the SIL Open Font License 1.1. See
-FONT-LICENSES for copyright notices and the complete license.
+from @astra-spec/brand under the SIL Open Font License 1.1. See FONT-LICENSES
+for copyright notices and the complete license.
 
-The built themes include the pdf.js runtime (public/pdfjs/pdf.min.mjs and
+The built themes include the pdf.js runtime (pdf.min.mjs and
 pdf.worker.min.mjs) from the pdfjs-dist package, Copyright (c) Mozilla
 Foundation, licensed under the Apache License, Version 2.0
 (https://www.apache.org/licenses/LICENSE-2.0).
 
-The ASTRA-specific code — packages/astra/** (the ASTRA overlay, including
-styles/astra.css), and this repository's configuration and documentation — is
-original work under the BSD 3-Clause License.
+The ASTRA-specific code (packages/astra, including styles/astra.css, and
+astra/), and this repository's configuration and documentation, are original
+work under the BSD 3-Clause License.
 
-MIT License (for the vendored @myst-theme files):
+MIT License (for the files from myst-theme):
+
+  Copyright (c) 2023 Executable Books.
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
