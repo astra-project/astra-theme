@@ -3,10 +3,8 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const entry = resolve(process.cwd(), 'packages/astra/styles/astra.css');
+const entry = resolve(__dirname, '../styles/astra.css');
 const css = readFileSync(entry, 'utf8');
-
-const require_ = createRequire(entry);
 
 /** Every rule the browser ends up with: this sheet plus what it @imports. */
 function loadCascade(file: string, seen = new Set<string>()): string {
@@ -17,7 +15,7 @@ function loadCascade(file: string, seen = new Set<string>()): string {
   for (const [, specifier] of source.matchAll(/@import\s+"([^"]+)"/g)) {
     const target = specifier.startsWith('.')
       ? resolve(dirname(file), specifier)
-      : require_.resolve(specifier);
+      : createRequire(file).resolve(specifier);
     cascade += `\n${loadCascade(target, seen)}`;
   }
   return cascade;
@@ -45,7 +43,7 @@ function emittedClasses(): Map<string, string> {
     /triggerClassName\s*=\s*["'`]([^"'`]+)["'`]/g,
   ];
   const emitted = new Map<string, string>();
-  for (const file of sourceFiles(resolve(process.cwd(), 'packages/astra/src'))) {
+  for (const file of sourceFiles(resolve(__dirname, '../src'))) {
     const source = readFileSync(file, 'utf8');
     for (const pattern of patterns) {
       for (const [, value] of source.matchAll(pattern)) {
