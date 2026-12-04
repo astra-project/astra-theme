@@ -15,6 +15,7 @@ import {
   AstraPublicationProvider,
   type AstraPublication,
 } from '../src/publication/AstraPublicationProvider';
+import { AstraInventoryLink } from '../src/outline';
 import { makePublication, publicationEnvelope } from './helpers/publication';
 import type { GenericNode } from 'myst-common';
 
@@ -213,5 +214,29 @@ describe('publication inventory', () => {
     expect(
       screen.queryByRole('button', { name: /Covariance source/ }),
     ).toBeNull();
+  });
+
+  it('lists the inventory in the document outline only for a publication', async () => {
+    const Outline = ({ publication }: { publication?: AstraPublication }) => (
+      <ThemeProvider theme={null} setTheme={() => undefined}>
+        <AstraPublicationProvider publication={publication}>
+          <nav aria-label="Document outline">
+            <AstraInventoryLink />
+          </nav>
+        </AstraPublicationProvider>
+      </ThemeProvider>
+    );
+    const { unmount } = render(<Outline />);
+    expect(screen.getByRole('navigation')).toBeEmptyDOMElement();
+    unmount();
+
+    navigate('/reports/demo');
+    render(<Outline publication={makePublication()} />);
+    const outline = screen.getByRole('navigation');
+    expect(within(outline).getByText('Analysis')).toBeVisible();
+    const entry = within(outline).getByRole('link', { name: 'ASTRA Inventory' });
+    expect(entry).toHaveAttribute('href', '#astra-inventory');
+    fireEvent.click(entry);
+    expect(await screen.findByRole('dialog', { name: 'Demo' })).toBeVisible();
   });
 });
