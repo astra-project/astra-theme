@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { SparklesIcon } from './icons';
+import { AstraMark } from '@astra-spec/ui/primitives';
 import {
   AstraInventoryButton,
   useAstraPublication,
@@ -22,7 +22,7 @@ export function AstraInventoryLink() {
       <ul className="flex flex-col gap-2 pl-0 text-sm leading-6 list-none text-myst-text-secondary">
         <li>
           <AstraInventoryButton className="no-underline flex self-center hover:text-myst-link">
-            <SparklesIcon width="1.25rem" height="1.25rem" className="inline mr-2 shrink-0" />
+            <AstraMark width="1.25rem" height="1.25rem" className="inline mr-2 shrink-0" />
             <span>ASTRA Inventory</span>
           </AstraInventoryButton>
         </li>

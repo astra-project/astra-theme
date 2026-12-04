@@ -12,10 +12,10 @@ import {
   type PdfJsLoader,
 } from '@astra-spec/ui/lib';
 import { locateRecord, recordId, recordTitle } from '@astra-spec/ui/model';
+import { AstraMark } from '@astra-spec/ui/primitives';
 import type { GenericNode, GenericParent, References } from 'myst-common';
 
 import { doiCiteTitles } from '../cite';
-import { SparklesIcon } from '../icons';
 import { AstraInventory } from '../inventory';
 import { citedPaperMetadata, type PaperTitles } from '../papers';
 import { loadPdfJs as loadSitePdfJs } from '../pdf';
@@ -262,7 +262,7 @@ export function AstraInventoryButton({
         window.dispatchEvent(new HashChangeEvent('hashchange'));
       }}
     >
-      {children ?? <SparklesIcon />}
+      {children ?? <AstraMark />}
     </a>
   );
 }

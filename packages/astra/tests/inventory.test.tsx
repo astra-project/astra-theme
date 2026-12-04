@@ -33,7 +33,7 @@ function Host({
       <ThemeProvider theme={null} setTheme={() => undefined}>
         <AstraPublicationProvider publication={publication} mdast={mdast}>
           <AstraInventoryButton>
-            {labelled ? '✨ ASTRA Inventory' : undefined}
+            {labelled ? 'ASTRA Inventory' : undefined}
           </AstraInventoryButton>
           <input aria-label="Reading notes" defaultValue="Keep my place" />
         </AstraPublicationProvider>
@@ -236,6 +236,8 @@ describe('publication inventory', () => {
     expect(within(outline).getByText('Analysis')).toBeVisible();
     const entry = within(outline).getByRole('link', { name: 'ASTRA Inventory' });
     expect(entry).toHaveAttribute('href', '#astra-inventory');
+    // The brand's mark, as decoration beside the label.
+    expect(entry.querySelector('svg.astra-mark')).toHaveAttribute('aria-hidden', 'true');
     fireEvent.click(entry);
     expect(await screen.findByRole('dialog', { name: 'Demo' })).toBeVisible();
   });
