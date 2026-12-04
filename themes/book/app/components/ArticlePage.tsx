@@ -8,6 +8,7 @@ import {
 } from '@myst-theme/providers';
 import {
   Bibliography,
+  Breadcrumbs,
   FooterLinksBlock,
   FrontmatterParts,
   BackmatterParts,
@@ -16,8 +17,8 @@ import {
   Footnotes,
 } from '@myst-theme/site';
 import type { SiteManifest } from 'myst-config';
-import type { PageLoader } from '@myst-theme/common';
-import { copyNode, type GenericParent } from 'myst-common';
+import { getBreadcrumbs, type PageLoader } from '@myst-theme/common';
+import { copyNode } from 'myst-common';
 import { SourceFileKind } from 'myst-spec-ext';
 import {
   ExecuteScopeProvider,
@@ -28,9 +29,8 @@ import {
   useComputeOptions,
 } from '@myst-theme/jupyter';
 import { MyST } from 'myst-to-react';
-import { DownloadsDropdown, FrontmatterBlock } from '@myst-theme/frontmatter';
+import { FrontmatterBlock } from '@myst-theme/frontmatter';
 import type { SiteAction } from 'myst-config';
-import { AstraInventoryButton, AstraPublicationProvider } from '@astra-spec/theme-astra';
 import type { TemplateOptions } from '../types.js';
 
 /**
@@ -66,13 +66,21 @@ export const ArticlePage = React.memo(function ({
   const top = useThemeTop();
 
   const pageDesign: TemplateOptions = (article.frontmatter as any)?.site ?? {};
+  const siteManifest = useSiteManifest();
   const siteDesign: TemplateOptions =
-    (useSiteManifest() as SiteManifest & TemplateOptions)?.options ?? {};
-  const { hide_title_block, hide_footer_links, hide_outline, outline_maxdepth, hide_authors } = {
-    ...siteDesign,
-    ...pageDesign,
-  };
+    (siteManifest as SiteManifest & TemplateOptions)?.options ?? {};
+  const {
+    hide_title_block,
+    hide_footer_links,
+    hide_outline,
+    hide_breadcrumbs,
+    outline_maxdepth,
+    hide_authors,
+  } = { ...siteDesign, ...pageDesign };
   const downloads = combineDownloads(manifest?.downloads, article.frontmatter);
+  const breadcrumbs = hide_breadcrumbs
+    ? []
+    : getBreadcrumbs(siteManifest, article.project, article.slug);
   const tree = copyNode(article.mdast);
   const keywords = article.frontmatter?.keywords ?? [];
   const parts = extractKnownParts(tree, article.frontmatter?.parts);
@@ -80,7 +88,7 @@ export const ArticlePage = React.memo(function ({
   const { thebe } = manifest as any;
   const { location } = article;
 
-  const content = (
+  return (
     <ArticleProvider
       kind={article.kind}
       references={{ ...article.references, article: article.mdast }}
@@ -89,22 +97,15 @@ export const ArticlePage = React.memo(function ({
       <BusyScopeProvider>
         <ExecuteScopeProvider enable={compute?.enabled ?? false} contents={article}>
           {!hide_title_block && (
-            <div className="astra-frontmatter flow-root mb-8 pt-9">
-              <div className="float-right flex items-center gap-1 mb-5 ml-4 empty:hidden">
-                <AstraInventoryButton />
-                <DownloadsDropdown
-                  exports={downloads as React.ComponentProps<typeof DownloadsDropdown>['exports']}
-                />
-              </div>
-              <FrontmatterBlock
-                kind={article.kind}
-                frontmatter={{ ...article.frontmatter, downloads }}
-                thebe={thebe}
-                location={location}
-                hideAuthors={hide_authors}
-                hideExports
-              />
-            </div>
+            <FrontmatterBlock
+              kind={article.kind}
+              frontmatter={{ ...article.frontmatter, downloads }}
+              className="mb-8 pt-9"
+              thebe={thebe}
+              location={location}
+              hideAuthors={hide_authors}
+              breadcrumbs={breadcrumbs.length > 0 && <Breadcrumbs items={breadcrumbs} />}
+            />
           )}
           {!hide_outline && (
             <div
@@ -112,7 +113,7 @@ export const ArticlePage = React.memo(function ({
               style={{ top }}
             >
               <DocumentOutline
-                className="relative mt-9"
+                className="relative mt-7"
                 maxdepth={outline_maxdepth}
                 isMargin={isOutlineMargin}
               />
@@ -137,10 +138,5 @@ export const ArticlePage = React.memo(function ({
         </ExecuteScopeProvider>
       </BusyScopeProvider>
     </ArticleProvider>
-  );
-  return (
-    <AstraPublicationProvider mdast={article.mdast} references={article.references}>
-      {content}
-    </AstraPublicationProvider>
   );
 });

@@ -1,58 +1,81 @@
 {
-  "name": "@astra-spec/astra-theme",
-  "version": "0.0.16",
-  "description": "Rich MyST web themes for ASTRA analyses — the presentation half of the @astra-spec/mystra pair. One repo, two templates: an article theme (extends @myst-theme/article) and a book theme (extends @myst-theme/book), both layering the shared ASTRA overlay (packages/astra).",
-  "license": "BSD-3-Clause",
+  "name": "myst-theme",
+  "version": "0.0.0",
   "private": true,
-  "engines": {
-    "node": ">=20"
-  },
   "workspaces": [
     "packages/*",
-    "themes/*"
+    "themes/*",
+    "styles"
   ],
   "scripts": {
-    "build": "npm run build:article && npm run build:book",
-    "build:article": "npm run build -w themes/article",
-    "build:book": "npm run build -w themes/book",
-    "dev:article": "npm run dev -w themes/article",
-    "dev:book": "npm run dev -w themes/book",
-    "start:article": "npm run start -w themes/article",
-    "start:book": "npm run start -w themes/book",
-    "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "clean": "npm run clean --workspaces --if-present",
-    "postinstall": "patch-package && mkdir -p themes/article/node_modules themes/book/node_modules"
+    "compile": "turbo run compile",
+    "build": "turbo run build",
+    "dev": "turbo run dev --parallel --filter='./packages/*'",
+    "theme:book": "turbo run dev --parallel --env-mode=loose --filter='./themes/book'",
+    "theme:article": "turbo run dev --parallel --env-mode=loose --filter='./themes/article'",
+    "test": "turbo run test",
+    "clean": "turbo run clean --parallel && find . -name '.turbo' -type d -prune -exec rm -rf '{}' +",
+    "lint": "turbo run lint",
+    "lint:format": "turbo run lint:format",
+    "format": "prettier --write \"**/*.{ts,tsx,md}\"",
+    "prepublishOnly": "bun run build",
+    "changeset": "changeset",
+    "version": "changeset version && bun install",
+    "publish": "bun run clean && bun run build -- --force && changeset publish && git push --follow-tags",
+    "publish:ci": "bun run clean && bun run build && changeset publish && git push --follow-tags",
+    "bump:myst:packages": "bunx npm-upgrade-monorepo -w 'packages/*' 'myst-* @myst-theme/* thebe*'",
+    "bump:myst:themes": "bunx npm-upgrade-monorepo -w 'themes/*' 'myst-* @myst-theme/* thebe*'",
+    "bump:myst": "bun run bump:myst:packages && bun run bump:myst:themes",
+    "install-pre-commit": "husky"
   },
   "devDependencies": {
-    "@remix-run/dev": "~1.19.0",
+    "@changesets/cli": "^2.26.1",
+    "@react-router/node": "~8.0.0",
     "@tailwindcss/typography": "^0.5.9",
-    "@testing-library/dom": "^10.4.1",
-    "@testing-library/jest-dom": "^6.9.1",
-    "@testing-library/react": "^16.3.2",
-    "@types/compression": "^1.7.5",
-    "@types/express": "^4.17.21",
-    "@types/lodash.throttle": "^4.1.9",
-    "@types/morgan": "^1.9.9",
-    "@types/node-fetch": "^2.6.4",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^4.7.0",
-    "jsdom": "^29.1.1",
-    "patch-package": "^8.0.0",
-    "tailwindcss": "^3.4.0",
-    "typescript": "^5.4.0",
-    "vitest": "^2.1.9"
+    "concurrently": "^8.2.0",
+    "@typescript-eslint/eslint-plugin": "^6.0.0",
+    "@typescript-eslint/parser": "^6.0.0",
+    "eslint": "^8.45.0",
+    "eslint-config-curvenote": "^0.0.4",
+    "eslint-config-prettier": "^8.8.0",
+    "eslint-plugin-import": "^2.27.5",
+    "eslint-plugin-prettier": "^5.0.0",
+    "eslint-plugin-react": "7.32.2",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.1.2",
+    "npm-run-all": "^4.1.5",
+    "prettier": "latest",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "tailwindcss": "^3.3.2",
+    "turbo": "latest",
+    "typescript": "^5.1.3",
+    "vite-env-only": "^3.0.3",
+    "vitest": "^0.32.0"
   },
-  "comments": {
-    "overrides": "Force a single React 19 across the whole tree — jupyterlab/thebe deps pull React 18, which would bundle multiple React copies into the server build and break SSR hooks. Mirrors @myst-theme upstream.",
-    "postinstall": "The empty themes/*/node_modules dirs make a built local checkout directly usable as site.template: myst skips its template install step when node_modules exists (deps are hoisted to the repo root)."
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "packageManager": "bun@1.3.10",
+  "lint-staged": {
+    "*.ts": "eslint --config ./.eslintrc.js --fix",
+    "*.{js,jsx,ts,tsx,md,html,css,json}": "prettier --write"
+  },
+  "patchedDependencies": {
+    "@jupyter-widgets/controls@5.0.12": "patches/@jupyter-widgets%2Fcontrols@5.0.12.patch",
+    "jupyterlab-plotly@5.24.1": "patches/jupyterlab-plotly@5.24.1.patch"
   },
   "overrides": {
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3"
+  },
+  "dependencies": {
+    "@react-router/dev": "^8.0.0",
+    "@react-router/serve": "^8.0.0",
+    "react-router": "^8.0.0"
   }
 }

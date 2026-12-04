@@ -1,42 +1,45 @@
-# ---- dependencies ----
-node_modules/
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
-# ---- Remix build output + generated assets (reproduce with `npm run build`) ----
-themes/*/build/
-# public/ is entirely generated: Remix client build + copied thebe assets
-themes/*/public/
-# Remix compiler cache
-/.cache/
-themes/*/.cache/
-# tailwind output (source is themes/*/styles/app.css)
-themes/*/app/styles/app.css
-# copied from remix.config.prod.js by `npm run prod:copy`
-themes/*/remix.config.js
-*.tsbuildinfo
-packages/*/dist/
+# dependencies
+node_modules
+.pnp
+.pnp.js
+.ipynb_checkpoints
+.deploy
 
-# ---- MyST engine artifacts (created when running a project against the theme) ----
-_build/
-.myst.session.json
+# testing
+coverage
 
-# ---- examples (local demo projects; not part of the published theme) ----
-examples
+# next.js
+.next/
+out/
+dist/
 
-# ---- local tooling / scratch ----
-.playwright-mcp/
-*.log
-.env
-.env.*
-!.env.example
-
-# ---- editor / OS ----
+# misc
 .DS_Store
-Thumbs.db
-.idea/
-.vscode/*
-!.vscode/extensions.json
-*.swp
-*~
+*.pem
 
-# ---- design source (large binary; not needed to build) ----
-*.fig
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# local env files
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# turbo
+.turbo
+
+_build
+
+# yalc
+.yalc
+yalc.lock
+
+# backup
+*#
+*~
