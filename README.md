@@ -115,7 +115,10 @@ route, reloads through `MYSTRA_RELOAD_URL`, and answers
   publication provider in its page route, the inventory link in its outline,
   and the viewer in `server.ts`. `vite.config.ts` makes browser files refer to
   each other relatively, so the viewer can serve them under any path.
-- The article theme also gains the `_public` route the book theme already has.
+- Two fixes to the article theme bring it in line with the book theme, and
+  are candidates for upstream: it gains the `_public` route, and its server
+  fetches `objects.inv`, `myst.xref.json` and `myst.search.json` from the
+  content server, without which `myst build --html` fails.
 
 To move to a new myst-theme release:
 
