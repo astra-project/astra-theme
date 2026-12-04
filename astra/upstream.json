@@ -32,6 +32,7 @@
     "themes/article/app/root.tsx",
     "themes/article/app/routes/$slug.tsx",
     "themes/article/app/routes/[_public].$.tsx",
+    "themes/article/app/utils/loaders.server.ts",
     "themes/article/package.json",
     "themes/article/server.ts",
     "themes/article/vite.config.ts",
