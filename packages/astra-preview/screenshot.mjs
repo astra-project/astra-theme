@@ -98,7 +98,10 @@ try {
       if (width === widths[0]) {
         await page.goto(base + '/', { waitUntil: 'load' });
         await settle(page);
-        const trigger = page.locator('.astra-ref-trigger').first();
+        // A reference in a closed dropdown, such as an output's provenance, is
+        // in the page but cannot be hovered or clicked.
+        const firstVisible = (selector) => page.locator(selector).filter({ visible: true }).first();
+        const trigger = firstVisible('.astra-ref-trigger');
         if (await trigger.count()) {
           await trigger.scrollIntoViewIfNeeded();
           await trigger.hover();
@@ -115,11 +118,9 @@ try {
         }
         // Clicking a reference opens its record in a dialog; capture one per kind.
         for (const kind of ['input', 'decision', 'finding', 'prior_insight', 'output', 'value']) {
-          const opener = page
-            .locator(
-              `.astra-ref-trigger.astra-ref--${kind}, .astra-ref-trigger:has(.astra-ref--${kind})`,
-            )
-            .first();
+          const opener = firstVisible(
+            `.astra-ref-trigger.astra-ref--${kind}, .astra-ref-trigger:has(.astra-ref--${kind})`,
+          );
           if (!(await opener.count())) continue;
           await opener.scrollIntoViewIfNeeded();
           await opener.click();
