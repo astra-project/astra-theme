@@ -3,7 +3,11 @@ name: Preview
 # Renders the DESI demo paper with this pull request's astra-theme through astra-ui's
 # reusable preview workflow and posts the Vercel URL as a sticky comment. The
 # build, deploy and screenshot steps live in astra-project/astra-ui
-# (packages/preview); this file only supplies the ref to substitute.
+# (packages/preview); this file only supplies the refs to substitute.
+#
+# astra-ui dropped packages/preview before 0.1.0-rc2, so the workflow and the UI
+# it packs stay on the last commit that has it. That commit's UI has the library
+# code of 0.1.0-rc2, the release packages/astra depends on.
 #
 # Deploying needs the VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID secrets;
 # without them (and for pull requests from forks) the site is uploaded as a
@@ -23,6 +27,7 @@ jobs:
     with:
       ui: 2277f651b6162756f4725bdbdfc8726aa7be197d
       theme: ${{ github.event.pull_request.head.sha }}
+      mystra: 203f2f5dcdd73608b7d5825d1e289369d406c2d0 # v0.1.0rc2
     secrets:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
