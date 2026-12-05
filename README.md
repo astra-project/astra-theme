@@ -13,37 +13,41 @@ Content that does not use ASTRA renders exactly as in the stock MyST themes.
 ## Usage
 
 Pair the theme with the [MySTRA](https://github.com/astra-project/MySTRA)
-plugin in `myst.yml`:
+plugin, and point `site.template` in `myst.yml` at the theme's zip in a
+[release](https://github.com/astra-project/astra-theme/releases), replacing
+`vX.Y.Z` with the release's tag:
 
 ```yaml
 site:
-  template: https://github.com/LightconeResearch/astra-article-theme.git
-  # or https://github.com/LightconeResearch/astra-book-theme.git
+  template: https://github.com/astra-project/astra-theme/releases/download/vX.Y.Z/astra-article-theme.zip
+  # or .../releases/download/vX.Y.Z/astra-book-theme.zip
 ```
 
-Keep the `.git` suffix: MyST reads any other non-zip URL as a template-index
-link. This form tracks the latest release, but MyST downloads the template once
-into `_build/templates/` and reuses it; run `myst clean --templates` to pick up
-a newer release.
+The site then builds with that version until you change the tag. MyST
+downloads each URL once into `_build/templates/`, so a new tag is fetched on
+the next build.
 
 The themes need a mystmd recent enough for myst-theme 2 (tested with 1.15).
 
-### Pinning a version
+### Following the latest release
 
-Every release is tagged in the published repositories (see
-[the article tags](https://github.com/LightconeResearch/astra-article-theme/tags)
-or [the book tags](https://github.com/LightconeResearch/astra-book-theme/tags)).
-To stay on one, point `site.template` at that tag's zip archive, replacing
-`vX.Y.Z` with the tag:
+To take whichever release is newest instead, use the `latest` URL:
 
 ```yaml
 site:
-  template: https://github.com/LightconeResearch/astra-article-theme/archive/refs/tags/vX.Y.Z.zip
+  template: https://github.com/astra-project/astra-theme/releases/latest/download/astra-article-theme.zip
 ```
 
-Releases up to `v0.0.16` read only MySTRA's former publication v1 transport,
-so pair MySTRA 0.1 with a later tag. With an older tag, ASTRA content renders as
-plain MyST.
+MyST still downloads it only once: run `myst clean --templates` to pick up a
+newer release.
+
+### Releases up to `v0.0.16`
+
+These read only MySTRA's former publication v1 transport, so pair MySTRA 0.1
+with a later release; with an older one, ASTRA content renders as plain MyST.
+Their zips carry the version in the file name
+(`astra-article-theme-v0.0.16.zip`), and the `LightconeResearch/astra-article-theme`
+and `astra-book-theme` repositories they were also pushed to stay at `v0.0.16`.
 
 ### Restyling
 
@@ -158,9 +162,9 @@ posts the URL (see [packages/astra-preview](./packages/astra-preview/README.md))
 node packages/astra-preview/build.mjs --serve   # → http://localhost:4310
 ```
 
-**Releasing:** push a `vX.Y.Z` tag. CI packages both themes, pushes them to the
-deploy repositories above and attaches zips to a GitHub release (see
-`.github/workflows/publish-theme.yml`).
+**Releasing:** push a `vX.Y.Z` tag. CI packages both themes and attaches
+`astra-article-theme.zip` and `astra-book-theme.zip` to the tag's GitHub release
+(see `.github/workflows/publish-theme.yml`).
 
 ## License
 
