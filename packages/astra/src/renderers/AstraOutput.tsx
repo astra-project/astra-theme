@@ -213,11 +213,11 @@ function provenanceNode(
   ];
   if (decisions.length) {
     children.push(section('decisions', `Decisions (${decisions.length})`), {
-      type: 'list',
+      type: 'paragraph',
       key: `${key}-decision-list`,
-      ordered: false,
-      spread: false,
-      children: decisions.map((item) => {
+      // One decision a line. The glyph of its token marks the line, so the
+      // lines are not a list with markers of its own.
+      children: decisions.flatMap((item, position) => {
         const row = `${key}-${item.decision.ref}-${item.universe ?? ''}`;
         // A decision another analysis declares is read through it; the option
         // is the one selected in the universe the output is built in.
@@ -225,21 +225,17 @@ function provenanceNode(
           item.via ? ` (via ${item.via})` : '',
           item.option ? `: ${item.option.label ?? item.option.id}` : '',
         ].join('');
-        return {
-          type: 'listItem',
-          key: row,
-          spread: false,
-          children: [
-            referenceNode(
-              `${row}-ref`,
-              'decision',
-              item.decision,
-              item.decision.label ?? recordId(item.decision),
-              item.universe,
-            ),
-            ...(selection ? [text(`${row}-selection`, selection)] : []),
-          ],
-        };
+        return [
+          ...(position ? [{ type: 'break', key: `${row}-break` }] : []),
+          referenceNode(
+            `${row}-ref`,
+            'decision',
+            item.decision,
+            item.decision.label ?? recordId(item.decision),
+            item.universe,
+          ),
+          ...(selection ? [text(`${row}-selection`, selection)] : []),
+        ];
       }),
     });
   }

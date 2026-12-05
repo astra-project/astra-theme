@@ -32,6 +32,31 @@ function findingNode(children: GenericNode[]): GenericNode {
   };
 }
 
+/** The decisions of a Provenance dropdown: the lines of their paragraph. */
+function decisionLines(
+  provenance: Element | null,
+): { text: string; trigger: Element | null }[] {
+  const paragraph = provenance
+    ?.querySelector('.astra-ref--decision')
+    ?.closest('p');
+  if (!paragraph) return [];
+  const lines = [{ text: '', trigger: null as Element | null }];
+  for (const child of paragraph.childNodes) {
+    if (child.nodeName === 'BR') {
+      lines.push({ text: '', trigger: null });
+      continue;
+    }
+    const line = lines[lines.length - 1]!;
+    line.text += child.textContent ?? '';
+    if (child instanceof Element) {
+      line.trigger ??= child.matches('.astra-ref-trigger')
+        ? child
+        : child.querySelector('.astra-ref-trigger');
+    }
+  }
+  return lines;
+}
+
 function neutralHeading(value: string): GenericNode {
   return { type: 'heading', depth: 3, children: [{ type: 'text', value }] };
 }
@@ -1123,9 +1148,11 @@ describe('canonical SDK-backed ASTRA renderers', () => {
       publication,
     );
     const provenance = container.querySelector('.astra-output__provenance')!;
+    // A paragraph of lines: the tokens' glyphs mark them, so it is not a list.
+    expect(provenance.querySelector('ul, ol, li')).toBeNull();
     expect(
-      [...provenance.querySelectorAll('li')].map(
-        (item) => item.querySelector('.astra-ref--decision')?.textContent,
+      decisionLines(provenance).map(
+        (line) => line.trigger?.querySelector('.astra-ref--decision')?.textContent,
       ),
     ).toEqual(['◇Covariance source', '◇Nested method', '◇Branch method']);
     expect(
@@ -1153,8 +1180,10 @@ describe('canonical SDK-backed ASTRA renderers', () => {
       publication,
     );
     expect(
-      container.querySelector('.astra-output__provenance li'),
-    ).toHaveTextContent(/^◇Covariance source: Jackknife$/);
+      decisionLines(
+        container.querySelector('.astra-output__provenance'),
+      ).map((line) => line.text),
+    ).toEqual(['◇Covariance source: Jackknife']);
   });
 
   it('shows switch-only provenance decisions in the selected universe', () => {
@@ -1201,7 +1230,9 @@ describe('canonical SDK-backed ASTRA renderers', () => {
       const provenance = container.querySelector('.astra-output__provenance');
       expect(provenance).toHaveTextContent('Decisions (1)');
       expect(provenance).toHaveTextContent('Covariance source');
-      expect(provenance?.querySelector('li')).toHaveTextContent(new RegExp(`: ${option}$`));
+      expect(decisionLines(provenance).map((line) => line.text)).toEqual([
+        `◇Covariance source: ${option}`,
+      ]);
       unmount();
     }
   });
@@ -1222,13 +1253,12 @@ describe('canonical SDK-backed ASTRA renderers', () => {
       const { container } = renderWithProviders(<AstraOutput node={node} />, publication);
       const provenance = container.querySelector('.astra-output__provenance')!;
       expect(provenance).toHaveTextContent('Decisions (2)');
-      const rows = [...provenance.querySelectorAll('li')];
-      expect(rows.map((row) => row.textContent)).toEqual([
+      const rows = decisionLines(provenance);
+      expect(rows.map((row) => row.text)).toEqual([
         '◇Covariance source: Analytic', '◇Covariance source: Jackknife',
       ]);
       fireEvent.click(provenance.querySelector('summary')!);
-      const row = rows.find((item) => item.textContent?.endsWith(`: ${option}`))!;
-      const trigger = row.querySelector('.astra-ref-trigger')!;
+      const trigger = rows.find((row) => row.text.endsWith(`: ${option}`))!.trigger!;
       fireEvent.focus(trigger);
       const preview = await screen.findByRole('dialog', { name: /Covariance source decision preview/i });
       expect(preview.querySelector('li[data-selected] strong')).toHaveTextContent(option);
@@ -1300,9 +1330,9 @@ describe('canonical SDK-backed ASTRA renderers', () => {
     const provenance = container.querySelector('.astra-output__provenance');
     expect(provenance).toHaveTextContent('Decisions (1)');
     expect(provenance).toHaveTextContent('Covariance source');
-    expect(provenance?.querySelector('li')).toHaveTextContent(
-      /^◇Covariance source: Analytic$/,
-    );
+    expect(decisionLines(provenance).map((line) => line.text)).toEqual([
+      '◇Covariance source: Analytic',
+    ]);
   });
 
   it('names source inputs that share a local id by their full refs', () => {
