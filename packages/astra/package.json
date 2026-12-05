@@ -21,9 +21,9 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@astra-spec/mystra": "0.1.0-rc1",
+    "@astra-spec/mystra": "0.1.0-rc2",
     "@astra-spec/sdk": "0.2.0-rc2",
-    "@astra-spec/ui": "https://pkg.pr.new/astra-project/astra-ui/@astra-spec/ui@2277f651b6162756f4725bdbdfc8726aa7be197d",
+    "@astra-spec/ui": "0.1.0-rc2",
     "@myst-theme/providers": "^2.1.1",
     "myst-common": "^1.11.0",
     "myst-to-react": "^2.1.1",

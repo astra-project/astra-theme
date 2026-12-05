@@ -57,9 +57,9 @@
       "name": "@astra-spec/theme-astra",
       "version": "0.0.16",
       "dependencies": {
-        "@astra-spec/mystra": "0.1.0-rc1",
+        "@astra-spec/mystra": "0.1.0-rc2",
         "@astra-spec/sdk": "0.2.0-rc2",
-        "@astra-spec/ui": "https://pkg.pr.new/astra-project/astra-ui/@astra-spec/ui@2277f651b6162756f4725bdbdfc8726aa7be197d",
+        "@astra-spec/ui": "0.1.0-rc2",
         "@myst-theme/providers": "^2.1.1",
         "myst-common": "^1.11.0",
         "myst-to-react": "^2.1.1",
@@ -541,13 +541,13 @@
 
     "@astra-spec/brand": ["@astra-spec/brand@0.1.0", "", {}, "sha512-pgHMSwKFY2z8774hA0QwVl+isGYmNOPeShmSXLvkVhEs37R+RXyhOHdxaNpHgaKSNFAW+cNos9u1uaOxeccYOw=="],
 
-    "@astra-spec/mystra": ["@astra-spec/mystra@0.1.0-rc1", "", { "peerDependencies": { "@astra-spec/sdk": "^0.2.0-rc1" } }, "sha512-rKNm34Y8EazIFfgLkOKncwNQlUikzNgrTaHJDU1Cd22uLCr6chzn6jUmGQKBxuu+kYRAoL6O+lbB4xTvyHLrWQ=="],
+    "@astra-spec/mystra": ["@astra-spec/mystra@0.1.0-rc2", "", { "peerDependencies": { "@astra-spec/sdk": "^0.2.0-rc2" } }, "sha512-pia6xVMaDQ9hoqZHhaij1TC0cxSgG/Dl1dNYijkKuIuU1MY/cyes8Otu8wrqEcLzTLWlwC+Qb/RWS93bz1WJOw=="],
 
     "@astra-spec/sdk": ["@astra-spec/sdk@0.2.0-rc2", "", { "dependencies": { "ajv": "^8.17.1", "yaml": "^2.6.1" } }, "sha512-ypGb4yQ53rdGu8ZYW9rfCp5Me/1gGuJhZpuJ8EBJGvenP5MpPivseM0/hSMBBR70vlObcPOvMnyHtbN8E5ISeg=="],
 
     "@astra-spec/theme-astra": ["@astra-spec/theme-astra@workspace:packages/astra"],
 
-    "@astra-spec/ui": ["@astra-spec/ui@https://pkg.pr.new/astra-project/astra-ui/@astra-spec/ui@2277f651b6162756f4725bdbdfc8726aa7be197d", { "dependencies": { "@astra-spec/brand": "^0.1.0", "@floating-ui/react": "^0.27.20", "katex": "^0.16.47", "react-zoom-pan-pinch": "^4.2.0" }, "peerDependencies": { "@astra-spec/sdk": "^0.2.0-rc2", "react": ">=18 <20", "react-dom": ">=18 <20" } }, "sha512-PPIsKQtZcJqz+nQOc5PnYtYwAVBk+DlmM8mtvXZtOFAmv368hM2uHeP7LV+U70Bv3recjZ+yGFyhe7EO26f0ZA=="],
+    "@astra-spec/ui": ["@astra-spec/ui@0.1.0-rc2", "", { "dependencies": { "@astra-spec/brand": "^0.1.0", "@floating-ui/react": "^0.27.20", "katex": "^0.16.47", "react-zoom-pan-pinch": "^4.2.0" }, "peerDependencies": { "@astra-spec/sdk": "^0.2.0-rc2", "react": ">=18 <20", "react-dom": ">=18 <20" } }, "sha512-I8s9DbeyYM4lOBShF50lUeC2Wi3KHlav604sArihShlJwbYJ87G5LA054QcAJYg8m4kTEUecXdKdlAIvDjAbTg=="],
 
     "@babel/code-frame": ["@babel/code-frame@7.29.7", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.7", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw=="],
 
