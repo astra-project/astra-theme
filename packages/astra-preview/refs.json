@@ -1,0 +1,7 @@
+{
+  "template": "article",
+  "content": {
+    "repository": "https://github.com/EiffL/myst_proto.git",
+    "ref": "45306aa28b8015f0092315d4e240f89fca67a587"
+  }
+}

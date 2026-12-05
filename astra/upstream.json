@@ -24,7 +24,8 @@
     "NOTICE",
     "README.md",
     "astra",
-    "packages/astra"
+    "packages/astra",
+    "packages/astra-preview"
   ],
   "modified": [
     "bun.lock",

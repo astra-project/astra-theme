@@ -1,0 +1,19 @@
+{
+  "name": "@astra-spec/theme-preview",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Renders the demo paper with this checkout's theme and exports it as a static site, for pull-request previews.",
+  "license": "BSD-3-Clause",
+  "type": "module",
+  "scripts": {
+    "preview": "node build.mjs --serve",
+    "preview:build": "node build.mjs",
+    "preview:screenshots": "node screenshot.mjs",
+    "test:rendering": "node --test check-rendering.test.mjs"
+  },
+  "devDependencies": {
+    "mystmd": "1.15.0",
+    "playwright": "^1.62.1",
+    "yaml": "^2.9.0"
+  }
+}

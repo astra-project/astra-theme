@@ -150,6 +150,14 @@ node astra/scripts/package-theme.mjs article   # → .deploy/article
 myst start --template /path/to/astra-theme/.deploy/article
 ```
 
+To see a change inside a real publication, build the demo paper with this
+checkout's theme. The Preview workflow does the same for every pull request and
+posts the URL (see [packages/astra-preview](./packages/astra-preview/README.md)):
+
+```bash
+node packages/astra-preview/build.mjs --serve   # → http://localhost:4310
+```
+
 **Releasing:** push a `vX.Y.Z` tag. CI packages both themes, pushes them to the
 deploy repositories above and attaches zips to a GitHub release (see
 `.github/workflows/publish-theme.yml`).
