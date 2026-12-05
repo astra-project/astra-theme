@@ -30,6 +30,7 @@
   "modified": [
     "bun.lock",
     "themes/article/app/components/Article.tsx",
+    "themes/article/app/components/ArticlePage.tsx",
     "themes/article/app/root.tsx",
     "themes/article/app/routes/$slug.tsx",
     "themes/article/app/routes/[_public].$.tsx",

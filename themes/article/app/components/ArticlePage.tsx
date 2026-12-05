@@ -62,10 +62,10 @@ export function ArticlePage({ article }: { article: PageLoader }) {
             })}
           >
             {!isIndex && (
-              <div className="flex items-center p-3 mb-10 border-y bg-slate-50 dark:bg-slate-600 border-y-slate-300 col-screen">
+              <div className="flex items-center p-3 mb-10 border-y bg-myst-bg-secondary border-y-myst-border-strong col-screen">
                 <Link
                   to="/"
-                  className="flex gap-1 px-2 py-1 font-normal no-underline rounded border bg-slate-200 border-slate-600 hover:bg-slate-800 hover:text-white hover:border-transparent"
+                  className="flex gap-1 px-2 py-1 font-normal no-underline rounded border bg-myst-surface-hover border-myst-border-strong hover:bg-myst-text hover:text-myst-bg hover:border-transparent"
                 >
                   <ArrowLeftIcon
                     width="1rem"
@@ -82,7 +82,7 @@ export function ArticlePage({ article }: { article: PageLoader }) {
                 )}
                 <a
                   href={article.frontmatter?.exports?.[0]?.url}
-                  className="flex gap-1 px-2 py-1 font-normal no-underline rounded border bg-slate-200 border-slate-600 hover:bg-slate-800 hover:text-white hover:border-transparent"
+                  className="flex gap-1 px-2 py-1 font-normal no-underline rounded border bg-myst-surface-hover border-myst-border-strong hover:bg-myst-text hover:text-myst-bg hover:border-transparent"
                 >
                   <DocumentArrowDownIcon
                     width="1rem"

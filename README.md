@@ -140,6 +140,11 @@ route, reloads through `MYSTRA_RELOAD_URL`, and answers
   are candidates for upstream: it gains the `_public` route, and its server
   fetches `objects.inv`, `myst.xref.json` and `myst.search.json` from the
   content server, without which `myst build --html` fails.
+- A third fix to the article theme is a candidate for upstream too. The bar
+  that heads a supporting page takes its colours from MyST's tokens, as the
+  Binder button in it already does. Upstream gives its **Back to Article** and
+  **Download** buttons a light background in both schemes, so their text is
+  hard to read in dark mode.
 
 To move to a new myst-theme release:
 
