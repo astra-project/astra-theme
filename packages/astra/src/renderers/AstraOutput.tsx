@@ -1,6 +1,3 @@
-import { useBaseurl } from '@myst-theme/providers';
-import { previewHref } from '../viewerTransport';
-import { InlineReference } from '@astra-spec/ui/primitives';
 import * as React from 'react';
 import {
   getSelectedOption,
@@ -12,18 +9,19 @@ import {
   type Output,
   type ResolvedAnalysisIndex,
 } from '@astra-spec/sdk/reports';
+import { ArtifactPreview } from '@astra-spec/ui/components';
+import type { MetricPreviewData } from '@astra-spec/ui/lib';
 import {
   locateRecord,
   outputRelations,
   outputResult,
   recordId,
+  type RecordKind,
 } from '@astra-spec/ui/model';
 import { Prose } from '@astra-spec/ui/primitives';
 import type { GenericNode } from 'myst-common';
 import { MyST } from 'myst-to-react';
 
-import { AstraPreviewPopover } from '../preview';
-import type { AstraPublication } from '../publication/AstraPublicationProvider';
 import {
   NeutralNode,
   nodeClassName,
@@ -47,15 +45,8 @@ function nodeText(node: GenericNode | undefined): string {
   return (node.children ?? []).map((child) => nodeText(child)).join('');
 }
 
-interface MetricView {
-  value: string;
-  uncertainty?: string;
-  unit?: string;
-  label?: string;
-}
-
 /** Recover the exact build-time metric parts already present in neutral MyST. */
-function metricFromChildren(node: GenericNode): MetricView | undefined {
+function metricFromChildren(node: GenericNode): MetricPreviewData | undefined {
   const queue: GenericNode[] = [...(node.children ?? [])];
   while (queue.length) {
     const candidate = queue.shift()!;
@@ -74,26 +65,9 @@ function metricFromChildren(node: GenericNode): MetricView | undefined {
     if (uncertaintyPiece) pieces.shift();
     const unit = pieces.join(' ').trim() || undefined;
     const label = nodeText(labelNode).replace(/:\s*$/, '').trim() || undefined;
-    return { value, uncertainty, unit, label };
+    return { kind: 'metric', value, uncertainty, unit, label };
   }
   return undefined;
-}
-
-function MetricStat({ metric }: { metric: MetricView }) {
-  return (
-    <div className="astra-metric">
-      <span className="astra-metric__value">{metric.value}</span>
-      {metric.uncertainty ? (
-        <span className="astra-metric__uncertainty">{metric.uncertainty}</span>
-      ) : null}
-      {metric.unit ? (
-        <span className="astra-metric__unit">{metric.unit}</span>
-      ) : null}
-      {metric.label ? (
-        <span className="astra-metric__label">{metric.label}</span>
-      ) : null}
-    </div>
-  );
 }
 
 interface ProvenanceDecision {
@@ -179,115 +153,138 @@ function traceOutputProvenance(
   };
 }
 
-function ProvenanceDecisionRef({
-  item,
-  publication,
-}: {
-  item: ProvenanceDecision;
-  publication: AstraPublication;
-}) {
-  const baseurl = useBaseurl();
-  const label = item.decision.label ?? recordId(item.decision);
-  // A decision declared by this page's analysis links to its anchor here. An
-  // inherited one lives on a page whose route the publication does not carry,
-  // so it opens in the record dialog instead of a guessed URL.
-  const trigger = item.via ? (
-    <InlineReference kind="decision" className="astra-ref astra-ref--decision">
-      {label}
-    </InlineReference>
-  ) : (
-    <InlineReference kind="decision" asChild>
-      <a
-        className="astra-ref astra-ref--decision"
-        href={previewHref(`#decision-${recordId(item.decision)}`, baseurl)}
-      >
-        {label}
-      </a>
-    </InlineReference>
-  );
-  return (
-    <AstraPreviewPopover
-      publication={publication}
-      universeRef={item.universe}
-      entry={{ kind: 'record', record: item.decision, analysis: item.analysis }}
-      trigger={trigger}
-    />
-  );
+const text = (key: string, value: string): GenericNode => ({
+  type: 'text',
+  key,
+  value,
+});
+
+/** The inline token MySTRA writes for a record, which the theme previews. */
+function referenceNode(
+  key: string,
+  kind: RecordKind,
+  record: Decision | Input,
+  label: string,
+  universe?: string,
+): GenericNode {
+  return {
+    type: 'span',
+    key,
+    class: `astra-ref astra-ref--${kind}`,
+    data: {
+      astra: {
+        kind,
+        id: recordId(record),
+        ref: record.ref,
+        ...(universe ? { universe } : {}),
+      },
+    },
+    children: [text(`${key}-label`, label)],
+  };
+}
+
+/**
+ * The drawer is MyST content: a stock dropdown whose records are the same
+ * tokens as in prose, so each previews and opens like any other reference.
+ */
+function provenanceNode(
+  output: Output,
+  { decisions, inputs }: TracedProvenance,
+): GenericNode | undefined {
+  if (!decisions.length && !inputs.length) return undefined;
+  const key = `astra-provenance-${output.ref}`;
+  const section = (name: string, label: string): GenericNode => ({
+    type: 'paragraph',
+    key: `${key}-${name}`,
+    children: [
+      {
+        type: 'strong',
+        key: `${key}-${name}-label`,
+        children: [text(`${key}-${name}-text`, label)],
+      },
+    ],
+  });
+  const children: GenericNode[] = [
+    {
+      type: 'summary',
+      key: `${key}-summary`,
+      children: [text(`${key}-summary-text`, 'Provenance')],
+    },
+  ];
+  if (decisions.length) {
+    children.push(section('decisions', `Decisions (${decisions.length})`), {
+      type: 'list',
+      key: `${key}-decision-list`,
+      ordered: false,
+      spread: false,
+      children: decisions.map((item) => {
+        const row = `${key}-${item.decision.ref}-${item.universe ?? ''}`;
+        // A decision another analysis declares is read through it; the option
+        // is the one selected in the universe the output is built in.
+        const selection = [
+          item.via ? ` (via ${item.via})` : '',
+          item.option ? `: ${item.option.label ?? item.option.id}` : '',
+        ].join('');
+        return {
+          type: 'listItem',
+          key: row,
+          spread: false,
+          children: [
+            referenceNode(
+              `${row}-ref`,
+              'decision',
+              item.decision,
+              item.decision.label ?? recordId(item.decision),
+              item.universe,
+            ),
+            ...(selection ? [text(`${row}-selection`, selection)] : []),
+          ],
+        };
+      }),
+    });
+  }
+  if (inputs.length) {
+    children.push(section('inputs', `Source data (${inputs.length})`), {
+      type: 'paragraph',
+      key: `${key}-input-list`,
+      children: inputs.flatMap(({ input, name }, position) => [
+        ...(position ? [text(`${key}-${input.ref}-comma`, ', ')] : []),
+        referenceNode(`${key}-${input.ref}`, 'input', input, name),
+      ]),
+    });
+  }
+  return { type: 'details', key, class: 'astra-output__provenance', children };
 }
 
 function ProvenanceDrawer({
   output,
-  publication,
+  index,
+  activeAnalysis,
   universe,
 }: {
   output: Output;
-  publication: AstraPublication;
+  index: ResolvedAnalysisIndex;
+  activeAnalysis: Analysis;
   universe: string | undefined;
 }) {
-  const { index, activeAnalysis } = publication;
   // The SDK trace keeps every dependency route, so compute it once per output.
-  const { decisions, inputs } = React.useMemo(
-    () => traceOutputProvenance(index, activeAnalysis, output, universe),
+  const drawer = React.useMemo(
+    () =>
+      provenanceNode(
+        output,
+        traceOutputProvenance(index, activeAnalysis, output, universe),
+      ),
     [index, activeAnalysis, output, universe],
   );
-  if (!decisions.length && !inputs.length) return null;
-
-  return (
-    <details className="astra-output__provenance">
-      <summary>Provenance</summary>
-      {decisions.length ? (
-        <>
-          <div className="astra-card__section">
-            Decisions ({decisions.length})
-          </div>
-          <ul className="astra-output__prov-decisions">
-            {decisions.map((item) => (
-              <li
-                key={JSON.stringify([item.decision.ref, item.universe])}
-                className="astra-output__prov-row"
-              >
-                <ProvenanceDecisionRef item={item} publication={publication} />
-                {item.via ? (
-                  <span className="astra-prov-via">via {item.via}</span>
-                ) : null}
-                {item.option ? (
-                  <span className="astra-prov-selection">
-                    {item.option.label ?? item.option.id}
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      {inputs.length ? (
-        <>
-          <div className="astra-card__section">
-            Source data ({inputs.length})
-          </div>
-          <div className="astra-output__prov-row">
-            {inputs.map(({ input, name }) => (
-              <code
-                key={input.ref}
-                className="astra-flow__node"
-                title={input.label ?? input.ref}
-              >
-                {name}
-              </code>
-            ))}
-          </div>
-        </>
-      ) : null}
-    </details>
-  );
+  return drawer ? <MyST ast={drawer} /> : null;
 }
 
 function OutputCaption({ output }: { output: Output }) {
-  const text = output.description ?? output.label;
-  return text ? (
-    <div className="astra-output__caption">
-      <Prose text={text} field="description" />
-    </div>
+  const caption = output.description ?? output.label;
+  return caption ? (
+    <p>
+      <Prose text={caption} field="description" />
+    </p>
   ) : null;
 }
 
@@ -295,49 +292,46 @@ export interface AstraOutputProps {
   node: GenericNode;
 }
 
-/** Existing output chrome/provenance over canonical SDK records and neutral artifacts. */
+/**
+ * A placed output keeps the artifact MySTRA embedded, as stock MyST renders
+ * it, and gains the decisions and source data it was built from.
+ */
 export function AstraOutput({ node }: AstraOutputProps): React.ReactElement {
   const located = useAstraRecord(node, 'output');
-  const identifier = nodeHtmlId(node) ?? (node as { id?: string }).id;
-  const subtype = subtypeOf(node);
-  const baseClass = nodeClassName(node);
-  const className = baseClass.split(/\s+/).includes('astra-output')
-    ? baseClass
-    : [
-        'astra-output',
-        subtype !== 'unknown' ? `astra-output--${subtype}` : '',
-        baseClass,
-      ]
-        .filter(Boolean)
-        .join(' ');
-  const stockChildren = <MyST ast={node.children} />;
-
   if (!located) {
     return <NeutralNode node={node} recognitionClass="astra-output" />;
   }
 
   const { publication, universe, record: output } = located;
-  const hasStockChildren = Boolean(node.children?.length);
-  const actualSubtype =
-    subtype === 'unknown' && output.type === 'metric' ? 'metric' : subtype;
-  const metric =
-    actualSubtype === 'metric' ? metricFromChildren(node) : undefined;
-
-  let body: React.ReactNode = hasStockChildren ? stockChildren : null;
-  if (actualSubtype === 'metric' && metric)
-    body = <MetricStat metric={metric} />;
-  if (!body && actualSubtype === 'metric')
-    body = <OutputCaption output={output} />;
+  const subtype =
+    subtypeOf(node) === 'unknown' && output.type === 'metric'
+      ? 'metric'
+      : subtypeOf(node);
+  const metric = subtype === 'metric' ? metricFromChildren(node) : undefined;
+  const classes = new Set([
+    'astra-output',
+    ...(subtype !== 'unknown' ? [`astra-output--${subtype}`] : []),
+    ...nodeClassName(node).split(/\s+/).filter(Boolean),
+  ]);
 
   return (
-    <div className={className} id={identifier}>
-      {body}
-      {actualSubtype !== 'metric' && !hasStockChildren ? (
+    <div
+      className={[...classes].join(' ')}
+      id={nodeHtmlId(node) ?? (node as { id?: string }).id}
+    >
+      {metric ? (
+        <div className="astra-placed astra-ui astra-isolate not-prose">
+          <ArtifactPreview output={output} preview={metric} />
+        </div>
+      ) : node.children?.length ? (
+        <MyST ast={node.children} />
+      ) : (
         <OutputCaption output={output} />
-      ) : null}
+      )}
       <ProvenanceDrawer
         output={output}
-        publication={publication}
+        index={publication.index}
+        activeAnalysis={publication.activeAnalysis}
         universe={universe}
       />
     </div>

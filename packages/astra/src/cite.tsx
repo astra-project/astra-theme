@@ -226,9 +226,8 @@ export const AstraPreviewCite: React.FC<AstraPreviewCiteProps> = ({
           trigger={trigger}
           label={`${normalizeDoi(doi) ?? doi} citation preview`}
           kind="paper"
+          variant="bare"
           openDelay={300}
-          className="exclude-from-outline astra-citation-preview"
-          portalProps={{ className: 'astra-citation-preview-portal' }}
         >
           <div
             className="hover-document article w-[500px] sm:max-w-[500px] p-3"

@@ -60,7 +60,7 @@
         "@astra-spec/brand": "^0.1.0",
         "@astra-spec/mystra": "0.1.0-rc2",
         "@astra-spec/sdk": "0.2.0-rc2",
-        "@astra-spec/ui": "0.1.0-rc2",
+        "@astra-spec/ui": "0.1.0-rc3",
         "@myst-theme/providers": "^2.1.1",
         "myst-common": "^1.11.0",
         "myst-to-react": "^2.1.1",
@@ -559,7 +559,7 @@
 
     "@astra-spec/theme-preview": ["@astra-spec/theme-preview@workspace:packages/astra-preview"],
 
-    "@astra-spec/ui": ["@astra-spec/ui@0.1.0-rc2", "", { "dependencies": { "@astra-spec/brand": "^0.1.0", "@floating-ui/react": "^0.27.20", "katex": "^0.16.47", "react-zoom-pan-pinch": "^4.2.0" }, "peerDependencies": { "@astra-spec/sdk": "^0.2.0-rc2", "react": ">=18 <20", "react-dom": ">=18 <20" } }, "sha512-I8s9DbeyYM4lOBShF50lUeC2Wi3KHlav604sArihShlJwbYJ87G5LA054QcAJYg8m4kTEUecXdKdlAIvDjAbTg=="],
+    "@astra-spec/ui": ["@astra-spec/ui@0.1.0-rc3", "", { "dependencies": { "@astra-spec/brand": "^0.1.0", "@floating-ui/react": "^0.27.20", "katex": "^0.16.47", "react-zoom-pan-pinch": "^4.2.0" }, "peerDependencies": { "@astra-spec/sdk": "^0.2.0-rc2", "react": ">=18 <20", "react-dom": ">=18 <20" } }, "sha512-bECm1ziX+zkP8HMzRdjLkeGtV7bMAiSpcc4AFZNYxp5nH10fSFXxoEWXZA94LLhcGrVADiaOhVHZzY2LibMO1A=="],
 
     "@babel/code-frame": ["@babel/code-frame@7.29.7", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.7", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw=="],
 

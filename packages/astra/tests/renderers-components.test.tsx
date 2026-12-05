@@ -50,7 +50,7 @@ function neutralScope(scope: string): GenericNode {
 }
 
 describe('canonical SDK-backed ASTRA renderers', () => {
-  it('keeps the rich decision panel and falls back without canonical metadata', () => {
+  it('sets a placed decision as the decision card, one view at a time, and falls back without canonical metadata', () => {
     const node: GenericNode = {
       type: 'div',
       class: 'astra-decision',
@@ -70,27 +70,51 @@ describe('canonical SDK-backed ASTRA renderers', () => {
       <AstraDecision node={node} />,
       makePublication(),
     );
-    expect(container.querySelector('details.astra-decision')).toBeTruthy();
+    // The island keeps the node's anchor and MySTRA class; astra-ui draws the card.
+    const placed = container.querySelector('#decision-cov_source')!;
+    expect(placed).toHaveClass(
+      'astra-decision',
+      'astra-placed',
+      'astra-ui',
+      'astra-isolate',
+      'not-prose',
+      'exclude-from-outline',
+    );
+    const card = placed.querySelector<HTMLElement>(
+      ':scope > [data-slot="decision-card"]',
+    )!;
+    expect(card).toHaveAttribute('data-kind', 'decision');
+    expect(card).toHaveAttribute('data-framed');
+    expect(card.className).toBe('astra-record-preview');
+    expect(
+      within(card).getByRole('heading', { name: 'Covariance source' }),
+    ).toBeVisible();
+    // It opens on the rationale, and closes on what was selected.
     expect(
       screen.getByText('Analytic covariance is fastest and validated here.'),
     ).toBeVisible();
-    expect(screen.getByText(/selected: Analytic · 2 options/)).toBeVisible();
-
-    const viewGroup = screen.getByRole('group', { name: 'Decision view' });
-    const rationaleButton = within(viewGroup).getByRole('button', {
-      name: 'Rationale',
-    });
-    const optionsButton = within(viewGroup).getByRole('button', {
-      name: 'Options',
-    });
-    expect(rationaleButton).toHaveAttribute('aria-pressed', 'true');
-    expect(optionsButton).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
-
-    fireEvent.click(optionsButton);
-    expect(rationaleButton).toHaveAttribute('aria-pressed', 'false');
-    expect(optionsButton).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('Analytic')).toBeVisible();
+    expect(screen.queryByText('Jackknife')).toBeNull();
+    expect(
+      within(card).getByText(/^Selected: Analytic · \d+ options$/),
+    ).toBeVisible();
+    // The options take the rationale's place, the selected one marked.
+    fireEvent.click(within(card).getByRole('button', { name: 'Options' }));
+    expect(
+      screen.queryByText('Analytic covariance is fastest and validated here.'),
+    ).toBeNull();
+    expect(screen.getByText('Analytic').closest('li')).toHaveAttribute(
+      'data-selected',
+    );
+    expect(screen.getByText('Jackknife').closest('li')).toHaveAttribute(
+      'data-unselected',
+    );
+    // Then every insight behind it, each opening its own preview.
+    fireEvent.click(within(card).getByRole('button', { name: 'Evidence' }));
+    expect(
+      screen.getByRole('button', {
+        name: 'Open prior insight details: KiDS S8 low',
+      }),
+    ).toHaveAttribute('aria-haspopup', 'dialog');
 
     unmount();
     renderWithProviders(
@@ -112,21 +136,18 @@ describe('canonical SDK-backed ASTRA renderers', () => {
         },
       },
     } as GenericNode;
-    const { container } = renderWithProviders(
-      <AstraDecision node={node} />,
-      makePublication(),
-    );
-    expect(screen.getByText(/selected: Jackknife/)).toBeVisible();
+    renderWithProviders(<AstraDecision node={node} />, makePublication());
+    expect(screen.getByText(/^Selected: Jackknife · /)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Options' }));
-    expect(screen.getByText('Jackknife').closest('li')).toHaveClass(
-      'astra-option--selected',
+    expect(screen.getByText('Jackknife').closest('li')).toHaveAttribute(
+      'data-selected',
     );
     const analytic = screen.getByText('Analytic').closest('li');
-    expect(analytic).toHaveClass('astra-option--alternative');
-    expect(analytic).not.toHaveClass('astra-option--excluded');
+    expect(analytic).toHaveAttribute('data-unselected');
+    expect(analytic).not.toHaveAttribute('data-excluded');
   });
 
-  it('strikes only an option the author excluded, and shows why', () => {
+  it('prints why the author excluded an option, and marks no other', () => {
     const publication = makePublication();
     publication.document.analyses[0]!.decisions[0]!.options[1]!.excluded =
       'Too noisy with six bins.';
@@ -136,27 +157,14 @@ describe('canonical SDK-backed ASTRA renderers', () => {
       class: 'astra-decision',
       data: { astra: { kind: 'decision', ref: 'decisions.cov_source' } },
     } as GenericNode;
-    const { unmount } = renderWithProviders(
-      <AstraDecision node={node} />,
-      publication,
-    );
+    renderWithProviders(<AstraDecision node={node} />, publication);
     fireEvent.click(screen.getByRole('button', { name: 'Options' }));
     const jackknife = screen.getByText('Jackknife').closest('li')!;
-    expect(jackknife).toHaveClass('astra-option--excluded');
-    expect(jackknife.querySelector('.astra-option__reason')).toHaveTextContent(
-      'Too noisy with six bins.',
-    );
-
-    // Without a universe nothing is selected, so no alternative is dimmed.
-    unmount();
-    renderWithProviders(<AstraDecision node={node} />, {
-      ...publication,
-      universe: undefined,
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Options' }));
-    expect(screen.getByText('Analytic').closest('li')).toHaveAttribute(
-      'class',
-      'astra-option',
+    expect(jackknife).toHaveAttribute('data-excluded');
+    expect(jackknife).toHaveTextContent('Excluded.');
+    expect(within(jackknife).getByText('Too noisy with six bins.')).toBeVisible();
+    expect(screen.getByText('Analytic').closest('li')).not.toHaveAttribute(
+      'data-excluded',
     );
   });
 
@@ -257,7 +265,7 @@ describe('canonical SDK-backed ASTRA renderers', () => {
     );
   });
 
-  it('retains finding block classes and SDK prose', () => {
+  it('sets a placed finding as its preview card, over SDK prose', () => {
     const node: GenericNode = {
       type: 'div',
       class: 'astra-finding',
@@ -300,13 +308,23 @@ describe('canonical SDK-backed ASTRA renderers', () => {
       <AstraFinding node={node} />,
       makePublication(),
     );
-    expect(container.querySelector('.astra-finding__kind')).toHaveTextContent(
-      'FINDING',
-    );
+    const placed = container.querySelector('#finding-s8_consistent')!;
+    expect(placed).toHaveClass('astra-finding', 'astra-placed');
+    const card = placed.querySelector('[data-slot="record-preview"]');
+    expect(card).toHaveAttribute('data-kind', 'finding');
+    expect(card).toHaveAttribute('data-framed');
     expect(
       screen.getByText(/consistent with the Planck 2018 value/),
     ).toBeVisible();
     expect(screen.getByText('All tomographic bins.')).toBeVisible();
+    // The author places the figures of the page: the card names its evidence,
+    // which previews and opens like any other reference.
+    expect(placed.querySelector('img')).toBeNull();
+    expect(
+      screen.getByRole('button', {
+        name: 'Open output details: Shear correlation plot',
+      }),
+    ).toHaveAttribute('aria-haspopup', 'dialog');
   });
 
   it('honours finding show/hide choices preserved by the neutral subtree', () => {
@@ -361,8 +379,8 @@ describe('canonical SDK-backed ASTRA renderers', () => {
     );
     expect(container.querySelector('.astra-finding')).toBeTruthy();
     expect(
-      container.querySelector('.astra-finding__description'),
-    ).toHaveTextContent('Consistency holds across both binning choices.');
+      screen.getByText('Consistency holds across both binning choices.'),
+    ).toBeVisible();
   });
 
   it('omits a finding description the neutral subtree hides', () => {
@@ -380,7 +398,9 @@ describe('canonical SDK-backed ASTRA renderers', () => {
     );
     expect(container.querySelector('.astra-finding')).toBeTruthy();
     expect(screen.getByText('All tomographic bins.')).toBeVisible();
-    expect(container.querySelector('.astra-finding__description')).toBeNull();
+    expect(
+      screen.queryByText('Consistency holds across both binning choices.'),
+    ).not.toBeInTheDocument();
   });
 
   it('uses the exact neutral finding when description visibility is ambiguous', () => {
@@ -392,7 +412,7 @@ describe('canonical SDK-backed ASTRA renderers', () => {
       publication,
     );
     expect(container.querySelector('.astra-finding')).toBeNull();
-    expect(container.querySelector('.astra-finding__description')).toBeNull();
+    expect(container.querySelector('[data-slot="record-preview"]')).toBeNull();
     expect(screen.getByRole('heading')).toHaveTextContent(finding.claim);
   });
 
@@ -448,7 +468,7 @@ describe('canonical SDK-backed ASTRA renderers', () => {
       publication,
     );
     expect(
-      document.querySelector('.astra-finding .astra-scope-chip'),
+      document.querySelector('.astra-finding .astra-record-preview__scope'),
     ).toHaveTextContent(/^All tomographic bins\.$/);
   });
 
@@ -895,7 +915,7 @@ describe('canonical SDK-backed ASTRA renderers', () => {
     const preview = await screen.findByRole('dialog', {
       name: /Shear correlation plot output preview/i,
     });
-    const image = preview.querySelector('.astra-output__thumb img');
+    const image = preview.querySelector('[data-slot="artifact-preview"] img');
     expect(image).toHaveAttribute('src', '/myst-assets/shear_plot.png');
     expect(image?.closest('[data-slot="artifact-preview"]')).toHaveAttribute(
       'data-compact',
@@ -908,7 +928,6 @@ describe('canonical SDK-backed ASTRA renderers', () => {
     expect(
       detail.querySelector('[data-slot="artifact-preview"] img'),
     ).toHaveAttribute('src', '/myst-assets/shear_plot.png');
-    expect(detail.querySelector('.astra-output__thumb')).toBeNull();
   });
 
   it('recovers metric display parts and terminal source provenance', () => {
@@ -942,12 +961,23 @@ describe('canonical SDK-backed ASTRA renderers', () => {
       <AstraOutput node={node} />,
       makePublication(),
     );
-    expect(container.querySelector('.astra-metric__value')).toHaveTextContent(
-      '0.811',
-    );
+    // astra-ui's metric, in an island of its own inside the stock block.
+    const metric = container.querySelector(
+      '.astra-output > .astra-ui [data-slot="artifact-preview"]',
+    )!;
+    expect(metric).toHaveAttribute('data-type', 'metric');
     expect(
-      container.querySelector('.astra-metric__uncertainty'),
-    ).toHaveTextContent('0.012');
+      metric.querySelector('.astra-artifact__metric-label'),
+    ).toHaveTextContent(/^sigma8 metric$/);
+    expect(
+      metric.querySelector('.astra-artifact__metric-value'),
+    ).toHaveTextContent(/^0\.811$/);
+    expect(
+      metric.querySelector('.astra-artifact__metric-uncertainty'),
+    ).toHaveTextContent('± 0.012');
+    expect(
+      metric.querySelector('.astra-artifact__metric-unit'),
+    ).toHaveTextContent(/^dimensionless$/);
     expect(
       container.querySelector('.astra-output__provenance'),
     ).toHaveTextContent('shear_catalog');
@@ -1094,15 +1124,15 @@ describe('canonical SDK-backed ASTRA renderers', () => {
     );
     const provenance = container.querySelector('.astra-output__provenance')!;
     expect(
-      [...provenance.querySelectorAll('.astra-output__prov-decisions li')].map(
+      [...provenance.querySelectorAll('li')].map(
         (item) => item.querySelector('.astra-ref--decision')?.textContent,
       ),
     ).toEqual(['◇Covariance source', '◇Nested method', '◇Branch method']);
     expect(
-      [...provenance.querySelectorAll('.astra-output__prov-row > code')].map(
+      [...provenance.querySelectorAll('.astra-ref--input')].map(
         (item) => item.textContent,
       ),
-    ).toEqual(['shear_catalog', 'second_catalog']);
+    ).toEqual(['▤shear_catalog', '▤second_catalog']);
   });
 
   it('uses a pinned result universe when showing upstream decision selections', () => {
@@ -1122,9 +1152,9 @@ describe('canonical SDK-backed ASTRA renderers', () => {
       <AstraOutput node={node} />,
       publication,
     );
-    expect(container.querySelector('.astra-prov-selection')).toHaveTextContent(
-      'Jackknife',
-    );
+    expect(
+      container.querySelector('.astra-output__provenance li'),
+    ).toHaveTextContent(/^◇Covariance source: Jackknife$/);
   });
 
   it('shows switch-only provenance decisions in the selected universe', () => {
@@ -1171,7 +1201,7 @@ describe('canonical SDK-backed ASTRA renderers', () => {
       const provenance = container.querySelector('.astra-output__provenance');
       expect(provenance).toHaveTextContent('Decisions (1)');
       expect(provenance).toHaveTextContent('Covariance source');
-      expect(provenance?.querySelector('.astra-prov-selection')).toHaveTextContent(option);
+      expect(provenance?.querySelector('li')).toHaveTextContent(new RegExp(`: ${option}$`));
       unmount();
     }
   });
@@ -1192,12 +1222,12 @@ describe('canonical SDK-backed ASTRA renderers', () => {
       const { container } = renderWithProviders(<AstraOutput node={node} />, publication);
       const provenance = container.querySelector('.astra-output__provenance')!;
       expect(provenance).toHaveTextContent('Decisions (2)');
-      const rows = [...provenance.querySelectorAll('.astra-output__prov-decisions li')];
-      expect(rows.map((row) => row.querySelector('.astra-prov-selection')?.textContent)).toEqual([
-        'Analytic', 'Jackknife',
+      const rows = [...provenance.querySelectorAll('li')];
+      expect(rows.map((row) => row.textContent)).toEqual([
+        '◇Covariance source: Analytic', '◇Covariance source: Jackknife',
       ]);
       fireEvent.click(provenance.querySelector('summary')!);
-      const row = rows.find((item) => item.querySelector('.astra-prov-selection')?.textContent === option)!;
+      const row = rows.find((item) => item.textContent?.endsWith(`: ${option}`))!;
       const trigger = row.querySelector('.astra-ref-trigger')!;
       fireEvent.focus(trigger);
       const preview = await screen.findByRole('dialog', { name: /Covariance source decision preview/i });
@@ -1270,8 +1300,8 @@ describe('canonical SDK-backed ASTRA renderers', () => {
     const provenance = container.querySelector('.astra-output__provenance');
     expect(provenance).toHaveTextContent('Decisions (1)');
     expect(provenance).toHaveTextContent('Covariance source');
-    expect(provenance?.querySelector('.astra-prov-selection')).toHaveTextContent(
-      'Analytic',
+    expect(provenance?.querySelector('li')).toHaveTextContent(
+      /^◇Covariance source: Analytic$/,
     );
   });
 
@@ -1300,10 +1330,10 @@ describe('canonical SDK-backed ASTRA renderers', () => {
     expect(
       [
         ...container.querySelectorAll(
-          '.astra-output__provenance .astra-output__prov-row > code',
+          '.astra-output__provenance .astra-ref--input',
         ),
       ].map((item) => item.textContent),
-    ).toEqual(['inputs.shear_catalog', 'calibration.inputs.shear_catalog']);
+    ).toEqual(['▤inputs.shear_catalog', '▤calibration.inputs.shear_catalog']);
   });
 
   it('preserves MySTRA data/report outputs as stock collapsed details', () => {
@@ -1361,18 +1391,22 @@ describe('canonical SDK-backed ASTRA renderers', () => {
     expect(details?.querySelector('.astra-output__provenance')).toBeNull();
   });
 
-  it('uses registry row canonical paths and analysisKey for cards', () => {
-    const publication = makePublication();
-    publication.document.analyses[0]!.inputs[0]!.path =
-      'data/reconstruction.csv';
+  it('keeps a registry as the stock table, each id as the reference of its record', async () => {
+    const cell = (...children: GenericNode[]): GenericNode => ({
+      type: 'tableCell',
+      children,
+    });
+    const text = (value: string): GenericNode => ({ type: 'text', value });
     const registry: GenericNode = {
       type: 'table',
       class: 'astra-inputs',
       children: [
-        { type: 'tableRow', children: [] },
         {
           type: 'tableRow',
-          identifier: 'input-shear_catalog',
+          children: [cell(text('Input')), cell(text('Description'))],
+        },
+        {
+          type: 'tableRow',
           data: {
             astra: {
               kind: 'input',
@@ -1380,10 +1414,47 @@ describe('canonical SDK-backed ASTRA renderers', () => {
               ref: 'inputs.shear_catalog',
             },
           },
-          children: [],
+          children: [
+            cell({ type: 'strong', children: [text('shear_catalog')] }),
+            cell(text('Shear measurements.')),
+          ],
+        },
+        // A row MySTRA could not join to a record stays as it was written.
+        {
+          type: 'tableRow',
+          children: [
+            cell({ type: 'strong', children: [text('unknown_catalog')] }),
+            cell(text('Not in the analysis.')),
+          ],
         },
       ],
     };
+    const { container } = renderWithProviders(
+      <AstraDataSources node={registry} />,
+      makePublication(),
+    );
+    // Stock MyST renders the table; the dispatch class is not re-entered.
+    const table = container.querySelector('table')!;
+    expect(table).not.toHaveClass('astra-inputs');
+    expect(table.querySelectorAll('tr')).toHaveLength(3);
+
+    const reference = within(table).getByText('shear_catalog');
+    expect(reference).toHaveClass(
+      'astra-inline-reference',
+      'astra-ref--input',
+      'whitespace-nowrap',
+    );
+    expect(reference.closest('strong')).toBeNull();
+    expect(reference.closest('tr')).toHaveTextContent('Shear measurements.');
+    expect(within(table).getByText('unknown_catalog').tagName).toBe('STRONG');
+
+    fireEvent.focus(reference.closest('.astra-ref-trigger')!);
+    expect(
+      await screen.findByRole('dialog', { name: /input preview/i }),
+    ).toBeVisible();
+  });
+
+  it('sets a sub-analysis card from its analysisKey, linked to its page', () => {
     const card: GenericNode = {
       type: 'card',
       class: 'astra-subanalysis',
@@ -1397,36 +1468,19 @@ describe('canonical SDK-backed ASTRA renderers', () => {
         },
       },
     };
-    const { unmount } = renderWithProviders(
-      <AstraDataSources node={registry} />,
-      publication,
+    const { container } = renderWithProviders(
+      <AstraSubanalysis node={card} />,
+      makePublication(),
     );
-    expect(screen.getByText('shear_catalog')).toHaveAttribute(
-      'href',
-      '#input-shear_catalog',
-    );
-    expect(screen.getByText('shear_catalog').closest('tr')).toHaveAttribute(
-      'id',
-      'input-shear_catalog',
-    );
-    expect(screen.getByRole('columnheader', { name: 'Path' })).toBeVisible();
-    const inputRow = screen
-      .getByText('shear_catalog')
-      .closest('tr') as HTMLTableRowElement;
-    expect(inputRow.cells[1]).toHaveTextContent('data/reconstruction.csv');
-    expect(inputRow.cells[2]).not.toHaveTextContent('data/reconstruction.csv');
+    const placed = container.querySelector('#analysis-calibration')!;
+    expect(placed).toHaveClass('astra-subanalysis', 'astra-placed');
     expect(
-      screen.getByText('shear_catalog').closest('tr'),
-    ).not.toHaveTextContent(
-      'reconstruction.outputs.post_recon_catalog_lrg_full',
-    );
-    unmount();
-    renderWithProviders(<AstraSubanalysis node={card} />, publication);
-    expect(screen.getByText('Calibration')).toHaveAttribute(
+      placed.querySelector('[data-slot="record-preview"]'),
+    ).toHaveAttribute('data-kind', 'analysis');
+    expect(screen.getByRole('link', { name: 'Calibration' })).toHaveAttribute(
       'href',
       '/calibration',
     );
-    expect(screen.getByText('0 decisions · 0 outputs')).toBeVisible();
   });
 
   it('names an unlabelled sub-analysis card by its key', () => {
@@ -1445,51 +1499,10 @@ describe('canonical SDK-backed ASTRA renderers', () => {
       publication,
     );
     expect(
-      container.querySelector('.astra-subanalysis__name'),
+      within(container.querySelector<HTMLElement>('.astra-subanalysis')!).getByRole(
+        'heading',
+      ),
     ).toHaveTextContent(/^calibration$/);
-  });
-
-  it('only links a registry output when its page anchor is present', () => {
-    const registry: GenericNode = {
-      type: 'table',
-      class: 'astra-outputs',
-      children: [
-        { type: 'tableRow', children: [] },
-        {
-          type: 'tableRow',
-          data: {
-            astra: {
-              kind: 'output',
-              id: 'shear_plot',
-              ref: 'outputs.shear_plot',
-            },
-          },
-          children: [],
-        },
-      ],
-    };
-    const publication = makePublication();
-    const { unmount } = renderWithProviders(
-      <AstraDataSources node={registry} />,
-      publication,
-    );
-    expect(screen.getByText('shear_plot').tagName).toBe('SPAN');
-    expect(screen.getByText('shear_plot').closest('tr')).toHaveTextContent(
-      '/myst-assets/shear_plot.png',
-    );
-    expect(screen.getByText('shear_plot').closest('tr')).not.toHaveTextContent(
-      'results/shear_plot.png',
-    );
-
-    unmount();
-    renderWithProviders(<AstraDataSources node={registry} />, {
-      ...publication,
-      placedIdentifiers: new Set(['output-shear_plot']),
-    });
-    expect(screen.getByText('shear_plot')).toHaveAttribute(
-      'href',
-      '#output-shear_plot',
-    );
   });
 
   it('delegates a failed subanalysis lookup to the full stock card node', () => {

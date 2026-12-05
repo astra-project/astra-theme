@@ -33,18 +33,20 @@ test('checks the glyph’s own kind inside a differently coloured dialog', async
   }
 });
 
-test('catches doubled padding from an older publication theme', async () => {
+test('catches padding a host adds to the preview card, and a frame it removes', async () => {
   const page = await browser.newPage();
   try {
     await page.setContent(`<style>
       .astra-preview-popover__surface { width: 440px; border: 1px solid; }
-      .astra-record-preview { padding: 19px 20px; }
+      .astra-record-preview { padding: 12px; }
     </style><div class="astra-preview-popover__surface"><div class="astra-preview-popover__scroll">
       <article class="astra-record-preview"><header class="astra-record-preview__header">Reference title</header></article>
     </div></div>`);
     await checkRendering(page);
-    await page.addStyleTag({ content: '.astra-preview-popover__surface { padding: 19px 20px; }' });
-    await assert.rejects(checkRendering(page), /Popover left inset: 40px, expected 20px/);
+    await page.addStyleTag({ content: '.astra-preview-popover__surface { padding: 12px; }' });
+    await assert.rejects(checkRendering(page), /Popover left inset: 24px, expected 12px/);
+    await page.addStyleTag({ content: '.astra-preview-popover__surface { padding: 0; border: 0; }' });
+    await assert.rejects(checkRendering(page), /Popover has no frame/);
   } finally {
     await page.close();
   }

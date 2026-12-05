@@ -1,18 +1,11 @@
 import * as React from 'react';
-import { analysisTitle } from '@astra-spec/ui/model';
 import type { GenericNode } from 'myst-common';
 
+import { AstraPlacedRecord } from '../preview';
 import {
-  BlockKindLabel,
   NeutralNode,
-  nodeClassName,
-  nodeHtmlId,
   useAstraAnalysis,
 } from '../rendererUtils';
-
-function plural(count: number, singular: string): string {
-  return `${count} ${count === 1 ? singular : `${singular}s`}`;
-}
 
 /** MySTRA's neutral card carries its label in `title`, while the stock React
  * card renderer consumes a `cardTitle` child. Preserve that readable fallback
@@ -52,30 +45,15 @@ export const AstraSubanalysis: React.FC<{ node: GenericNode }> = ({ node }) => {
     );
   }
 
-  const { analysis, href } = located;
-  const name = analysisTitle(analysis);
-  const counts = `${plural(analysis.decisions.length, 'decision')} · ${plural(
-    analysis.outputs.length,
-    'output',
-  )}`;
-
+  const { publication, universe, analysis, href } = located;
   return (
-    <div
-      className={nodeClassName(node, 'astra-subanalysis')}
-      id={nodeHtmlId(node)}
-    >
-      <BlockKindLabel kind="analysis" className="astra-subanalysis__kind" />
-      <div className="astra-subanalysis__name">
-        {href ? (
-          <a className="astra-subanalysis__link" href={href}>
-            {name}
-          </a>
-        ) : (
-          name
-        )}
-      </div>
-      <div className="astra-subanalysis__counts">{counts}</div>
-    </div>
+    <AstraPlacedRecord
+      node={node}
+      recognitionClass="astra-subanalysis"
+      publication={publication}
+      universeRef={universe}
+      entry={{ kind: 'analysis', analysis, ...(href ? { href } : {}) }}
+    />
   );
 };
 

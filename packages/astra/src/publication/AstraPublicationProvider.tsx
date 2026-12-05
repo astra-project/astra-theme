@@ -70,7 +70,6 @@ export function createAstraArtifactRenderer(
           }}
           compact={compact}
           caption={null}
-          className={compact ? 'astra-output__thumb' : undefined}
         />
       );
     }

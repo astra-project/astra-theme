@@ -164,10 +164,12 @@ describe('AstraPreviewCite', () => {
     });
     expect(outer).toBeInTheDocument();
     expect(nested).toHaveAttribute('data-kind', 'paper');
-    expect(nested).toHaveClass('exclude-from-outline', 'astra-citation-preview');
+    // astra-ui only places the card: MyST's own citation card is its surface.
+    expect(nested).toHaveAttribute('data-variant', 'bare');
     const portal = nested.closest('[data-slot="preview-popover-portal"]');
-    expect(portal).toHaveClass('astra-citation-preview-portal');
     expect(portal).toHaveClass('astra-ui');
+    // MyST styles the card, so the portal is not an isolated astra-ui root.
+    expect(portal).not.toHaveClass('astra-isolate');
     expect(portal).not.toHaveAttribute('data-astra-color-scheme');
     const document = nested.querySelector('.hover-document');
     expect(document).toHaveClass(
