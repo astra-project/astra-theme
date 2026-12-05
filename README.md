@@ -87,6 +87,7 @@ adds:
   outline and reachable at `#astra-inventory`;
 - in-place reading of cited arXiv papers (DOIs `10.48550/arXiv.<id>`) with
   pdf.js, falling back to the DOI link;
+- the ASTRA mark as the favicon, for a site that sets no `favicon`;
 - the MySTRA viewer integration below.
 
 If the publication is missing or invalid, the plain MyST content still renders.
@@ -115,10 +116,12 @@ route, reloads through `MYSTRA_RELOAD_URL`, and answers
   files it changes (`modified`). CI fails if the two drift apart
   (`astra/scripts/check-upstream-diff.mjs`).
 - The ASTRA code lives in `packages/astra` (`@astra-spec/theme-astra`). Each
-  theme only imports it: the stylesheet and renderers in `app/root.tsx`, the
-  publication provider in its page route, the inventory link in its outline,
-  and the viewer in `server.ts`. `vite.config.ts` makes browser files refer to
-  each other relatively, so the viewer can serve them under any path.
+  theme only imports it: the stylesheet, renderers and favicon links in
+  `app/root.tsx`, the publication provider in its page route, the inventory
+  link in its outline, the viewer in `server.ts`, and in
+  `app/utils/loaders.server.ts` the ASTRA favicon, served when the site names
+  none. `vite.config.ts` makes browser files refer to each other relatively,
+  so the viewer can serve them under any path.
 - Two fixes to the article theme bring it in line with the book theme, and
   are candidates for upstream: it gains the `_public` route, and its server
   fetches `objects.inv`, `myst.xref.json` and `myst.search.json` from the

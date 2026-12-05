@@ -23,7 +23,7 @@ import { SEARCH_ATTRIBUTES_ORDERED } from '@myst-theme/search';
 import { JUPYTER_RENDERERS } from '@myst-theme/jupyter';
 import { LANDING_PAGE_RENDERERS } from '@myst-theme/landing-pages';
 import { ANY_RENDERERS } from '@myst-theme/anywidget';
-import { ASTRA_RENDERERS, PreviewReload } from '@astra-spec/theme-astra';
+import { ASTRA_RENDERERS, AstraFaviconLinks, PreviewReload } from '@astra-spec/theme-astra';
 import { useCallback } from 'react';
 
 const RENDERERS: NodeRenderers = mergeRenderers([
@@ -146,7 +146,10 @@ export default function App() {
         renderers={RENDERERS}
         head={
           <>
-            <link rel="icon" href={`${BASE_URL || ''}/favicon.ico`} />
+            <AstraFaviconLinks
+              href={`${BASE_URL || ''}/favicon.ico`}
+              siteFavicon={config?.options?.favicon}
+            />
             <link rel="stylesheet" href={`${BASE_URL || ''}/myst-theme.css`} />
           </>
         }

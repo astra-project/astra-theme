@@ -13,6 +13,7 @@ import { responseNoArticle, responseNoSite, getDomainFromRequest } from '@myst-t
 import { slugToUrl } from 'myst-common';
 import { normalizeBaseURL } from '@myst-theme/common';
 import { migrate } from 'myst-migrate';
+import { ASTRA_FAVICON } from '@astra-spec/theme-astra/favicon';
 
 const CONTENT_CDN_PORT = process.env.CONTENT_CDN_PORT ?? '3100';
 const CONTENT_CDN = normalizeBaseURL(
@@ -151,7 +152,8 @@ export async function getFavicon(): Promise<{
 } | null> {
   // We are always fetching this at run time, so we don't want the rewritten links
   const config = await getConfig({ rewriteStaticFolder: false });
-  const url = config.options?.favicon || 'https://mystmd.org/favicon.ico';
+  const url = config.options?.favicon;
+  if (!url) return ASTRA_FAVICON;
   const response = await fetch(url).catch(() => null);
   if (!response || response.status === 404) return null;
   return {

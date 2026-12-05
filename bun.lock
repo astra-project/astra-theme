@@ -57,6 +57,7 @@
       "name": "@astra-spec/theme-astra",
       "version": "0.0.16",
       "dependencies": {
+        "@astra-spec/brand": "^0.1.0",
         "@astra-spec/mystra": "0.1.0-rc2",
         "@astra-spec/sdk": "0.2.0-rc2",
         "@astra-spec/ui": "0.1.0-rc2",

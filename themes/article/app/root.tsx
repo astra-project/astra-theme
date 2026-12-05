@@ -18,7 +18,7 @@ import type { NodeRenderers } from '@myst-theme/providers';
 import { mergeRenderers } from '@myst-theme/providers';
 import { JUPYTER_RENDERERS } from '@myst-theme/jupyter';
 import { ANY_RENDERERS } from '@myst-theme/anywidget';
-import { ASTRA_RENDERERS, PreviewReload } from '@astra-spec/theme-astra';
+import { ASTRA_RENDERERS, AstraFaviconLinks, PreviewReload } from '@astra-spec/theme-astra';
 
 const RENDERERS: NodeRenderers = mergeRenderers([
   defaultRenderers,
@@ -74,7 +74,10 @@ export default function App() {
       renderers={RENDERERS}
       head={
         <>
-          <link rel="icon" href={`${BASE_URL || ''}/favicon.ico`} />
+          <AstraFaviconLinks
+            href={`${BASE_URL || ''}/favicon.ico`}
+            siteFavicon={config?.options?.favicon}
+          />
           <link rel="stylesheet" href={`${BASE_URL || ''}/myst-theme.css`} />
         </>
       }

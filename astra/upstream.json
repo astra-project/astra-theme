@@ -40,6 +40,7 @@
     "themes/book/app/components/ArticlePage.tsx",
     "themes/book/app/root.tsx",
     "themes/book/app/routes/$.tsx",
+    "themes/book/app/utils/loaders.server.ts",
     "themes/book/package.json",
     "themes/book/server.ts",
     "themes/book/vite.config.ts"
