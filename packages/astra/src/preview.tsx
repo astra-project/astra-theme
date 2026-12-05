@@ -1,7 +1,11 @@
 import * as React from 'react';
 import {
+  DecisionCard,
   RecordPreview,
+  type ArtifactRenderer,
+  type DecisionCardProps,
   type RecordPreviewEntry,
+  type RecordPreviewProps,
   type RecordPreviewReferenceRenderer,
 } from '@astra-spec/ui/components';
 import { LabelsProvider, type AstraLabelOverrides } from '@astra-spec/ui/lib';
@@ -12,6 +16,7 @@ import {
   type SurfaceKind,
 } from '@astra-spec/ui/model';
 import { PreviewPopover } from '@astra-spec/ui/primitives';
+import type { GenericNode } from 'myst-common';
 
 import { AstraPreviewCite } from './cite';
 import {
@@ -19,13 +24,18 @@ import {
   useAstraPublicationDetails,
   type AstraPublication,
 } from './publication/AstraPublicationProvider';
-import { displayScope } from './rendererUtils';
+import { displayScope, nodeClassName, nodeHtmlId } from './rendererUtils';
 
-export interface AstraPreviewPopoverProps {
+export interface AstraRecordPreviewProps
+  extends Pick<RecordPreviewProps, 'framed' | 'renderArtifact'> {
   publication: AstraPublication;
   /** The universe the record is read in; a placed request may differ from the page. */
   universeRef: string | undefined;
   entry: RecordPreviewEntry;
+}
+
+export interface AstraPreviewPopoverProps
+  extends Pick<AstraRecordPreviewProps, 'publication' | 'universeRef' | 'entry'> {
   trigger: React.ReactElement;
   /** Keep the legacy trigger hotspot/inline styling without vendoring positioning. */
   triggerClassName?: string;
@@ -112,25 +122,15 @@ function withDetailInteraction(
   });
 }
 
+const previewCitation = (doi: string) => <AstraPreviewCite doi={doi} />;
+
 /**
- * The single MyST host adapter around astra-ui's positioning-agnostic preview.
- * It supplies verified assets, resolved citations and nested previews without
- * duplicating any record-card implementation. The portal takes its tokens and
- * colour scheme from the page root, like every astra-ui island.
+ * What an astra-ui record card asks of this host: the publication's index,
+ * resolved citations, a nested preview on each related record, and the record
+ * dialog.
  */
-export function AstraPreviewPopover({
-  publication,
-  universeRef,
-  entry,
-  trigger,
-  triggerClassName = 'astra-ref-trigger',
-  openDetailsOnTrigger = true,
-}: AstraPreviewPopoverProps) {
+function useRecordHost(publication: AstraPublication) {
   const details = useAstraPublicationDetails();
-  const renderArtifact = React.useMemo(
-    () => createAstraArtifactRenderer(publication),
-    [publication],
-  );
   const renderRecordReference =
     React.useCallback<RecordPreviewReferenceRenderer>(
       ({ target, trigger: relatedTrigger }) => (
@@ -149,11 +149,139 @@ export function AstraPreviewPopover({
       ),
       [publication],
     );
+  return {
+    index: publication.index,
+    renderCitation: previewCitation,
+    renderRecordReference,
+    onOpenRecord: details?.onOpenRecord,
+  };
+}
+
+/**
+ * The single MyST host adapter around astra-ui's positioning-agnostic preview.
+ * It supplies verified assets, resolved citations and nested previews without
+ * duplicating any record-card implementation.
+ */
+export function AstraRecordPreview({
+  publication,
+  universeRef,
+  entry,
+  renderArtifact: suppliedArtifact,
+  ...props
+}: AstraRecordPreviewProps) {
+  const host = useRecordHost(publication);
+  const renderArtifact = React.useMemo(
+    () => suppliedArtifact ?? createAstraArtifactRenderer(publication),
+    [suppliedArtifact, publication],
+  );
+  return (
+    <LabelsProvider labels={PREVIEW_LABELS}>
+      <RecordPreview
+        {...props}
+        {...host}
+        entry={entryForPreview(entry, universeRef)}
+        document={publication.document}
+        universeRef={universeRef}
+        statusReport={publication.status}
+        renderArtifact={renderArtifact}
+      />
+    </LabelsProvider>
+  );
+}
+
+/**
+ * The author places the figures of a page. A card set among them names its
+ * outputs, and each name previews its figure.
+ */
+const namedOnly: ArtifactRenderer = () => null;
+
+interface PlacedNode {
+  node: GenericNode;
+  /** The MySTRA class of the node, kept on the island with the author's own. */
+  recognitionClass: string;
+}
+
+/**
+ * The island of a card set in the page. It takes the place and the anchor of
+ * the MyST node; astra-ui styles the card, and the article's prose rules stay
+ * out of it.
+ */
+function AstraPlaced({
+  node,
+  recognitionClass,
+  children,
+}: PlacedNode & { children: React.ReactNode }) {
+  const classes = new Set([
+    recognitionClass,
+    ...nodeClassName(node).split(/\s+/).filter(Boolean),
+  ]);
+  return (
+    <div
+      id={nodeHtmlId(node)}
+      // MyST's outline lists the article's headings, not a card's title.
+      className={`${[...classes].join(' ')} astra-placed astra-ui astra-isolate not-prose exclude-from-outline`}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * A record set in the page is the card its references preview, in the frame
+ * the popover draws.
+ */
+export function AstraPlacedRecord({
+  node,
+  recognitionClass,
+  ...props
+}: Omit<AstraRecordPreviewProps, 'framed'> & PlacedNode) {
+  return (
+    <AstraPlaced node={node} recognitionClass={recognitionClass}>
+      <AstraRecordPreview {...props} framed renderArtifact={namedOnly} />
+    </AstraPlaced>
+  );
+}
+
+/**
+ * A decision set in the page has more to say than its preview holds: astra-ui's
+ * decision card shows its rationale, its options with the reason each excluded
+ * one was set aside, and the evidence behind it, one view at a time.
+ */
+export function AstraPlacedDecision({
+  node,
+  publication,
+  ...props
+}: Pick<DecisionCardProps, 'record' | 'analysis' | 'universeRef'> & {
+  node: GenericNode;
+  publication: AstraPublication;
+}) {
+  const host = useRecordHost(publication);
+  return (
+    <AstraPlaced node={node} recognitionClass="astra-decision">
+      <LabelsProvider labels={PREVIEW_LABELS}>
+        <DecisionCard {...props} {...host} />
+      </LabelsProvider>
+    </AstraPlaced>
+  );
+}
+
+/**
+ * The preview a reference opens on hover or focus. The portal takes its tokens
+ * and colour scheme from the page root, like every astra-ui island.
+ */
+export function AstraPreviewPopover({
+  publication,
+  universeRef,
+  entry,
+  trigger,
+  triggerClassName = 'astra-ref-trigger',
+  openDetailsOnTrigger = true,
+}: AstraPreviewPopoverProps) {
+  const details = useAstraPublicationDetails();
   const kind = entryKind(entry);
   // A value token previews the output record behind it, so that is what the
   // accessible name announces.
   const spokenKind = (kind === 'value' ? 'output' : kind).replace('_', ' ');
-  const previewEntry = entryForPreview(entry, universeRef);
   const wrappedTrigger = triggerClassName ? (
     <span className={triggerClassName}>{trigger}</span>
   ) : (
@@ -185,19 +313,11 @@ export function AstraPreviewPopover({
           entry.kind === 'value' && entry.product ? '' : undefined,
       }}
     >
-      <LabelsProvider labels={PREVIEW_LABELS}>
-        <RecordPreview
-          entry={previewEntry}
-          document={publication.document}
-          index={publication.index}
-          universeRef={universeRef}
-          statusReport={publication.status}
-          renderArtifact={renderArtifact}
-          renderCitation={(doi) => <AstraPreviewCite doi={doi} />}
-          renderRecordReference={renderRecordReference}
-          onOpenRecord={details?.onOpenRecord}
-        />
-      </LabelsProvider>
+      <AstraRecordPreview
+        publication={publication}
+        universeRef={universeRef}
+        entry={entry}
+      />
     </PreviewPopover>
   );
 }

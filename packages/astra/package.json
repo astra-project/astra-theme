@@ -9,6 +9,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./viewer": "./src/viewer.ts",
+    "./favicon": "./src/favicon.ts",
     "./styles/astra.css": "./styles/astra.css"
   },
   "files": [
@@ -21,9 +22,10 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@astra-spec/brand": "^0.1.0",
     "@astra-spec/mystra": "0.1.0-rc2",
     "@astra-spec/sdk": "0.2.0-rc2",
-    "@astra-spec/ui": "0.1.0-rc2",
+    "@astra-spec/ui": "0.1.0-rc3",
     "@myst-theme/providers": "^2.1.1",
     "myst-common": "^1.11.0",
     "myst-to-react": "^2.1.1",

@@ -232,27 +232,3 @@ export function safeNavigationHref(
     return undefined;
   }
 }
-
-const KIND_LABELS: Record<string, string> = {
-  decision: 'DECISION',
-  prior_insight: 'PRIOR INSIGHT',
-  finding: 'FINDING',
-  analysis: 'SUB-ANALYSIS',
-  output: 'OUTPUT',
-  input: 'INPUT',
-};
-
-export function kindLabel(kind: string): string {
-  return KIND_LABELS[kind] ?? kind.toUpperCase();
-}
-
-/** Block-only label: its glyph remains supplied by the existing CSS pseudo-element. */
-export function BlockKindLabel({
-  kind,
-  className,
-}: {
-  kind: string;
-  className: string;
-}) {
-  return <div className={className}>{kindLabel(kind)}</div>;
-}

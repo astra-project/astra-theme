@@ -21,23 +21,28 @@ export async function checkRendering(page) {
       return actual === expected ? [] : [`${kind} glyph: ${actual}, expected ${expected}`];
     });
     for (const surface of document.querySelectorAll('.astra-preview-popover__surface')) {
-      const header = surface.querySelector(
-        ':scope > .astra-preview-popover__scroll > .astra-record-preview > .astra-record-preview__header',
+      const card = surface.querySelector(
+        ':scope > .astra-preview-popover__scroll > .astra-record-preview',
       );
+      const header = card?.querySelector(':scope > .astra-record-preview__header');
       if (!header || !header.getClientRects().length) continue;
       const outer = surface.getBoundingClientRect();
       const inner = header.getBoundingClientRect();
-      const style = getComputedStyle(surface);
+      const frame = getComputedStyle(surface);
+      const padding = getComputedStyle(card);
+      // astra-ui frames and insets the card; the theme adds nothing to either.
+      // Geometry shows a frame the page's reset removed, and padding from any
+      // host wrapper in between.
+      if (!parseFloat(frame.borderTopWidth)) failures.push('Popover has no frame');
       const insets = {
-        top: inner.top - outer.top - parseFloat(style.borderTopWidth),
-        left: inner.left - outer.left - parseFloat(style.borderLeftWidth),
-        right: outer.right - inner.right - parseFloat(style.borderRightWidth),
+        Top: inner.top - outer.top - parseFloat(frame.borderTopWidth),
+        Left: inner.left - outer.left - parseFloat(frame.borderLeftWidth),
+        Right: outer.right - inner.right - parseFloat(frame.borderRightWidth),
       };
-      // The shared card owns the article reference's 19px/20px inset. Checking
-      // geometry catches padding added by any intervening host wrapper too.
-      for (const [side, expected] of Object.entries({ top: 19, left: 20, right: 20 })) {
-        if (Math.abs(insets[side] - expected) > 0.5)
-          failures.push(`Popover ${side} inset: ${insets[side]}px, expected ${expected}px`);
+      for (const [side, inset] of Object.entries(insets)) {
+        const expected = parseFloat(padding[`padding${side}`]);
+        if (Math.abs(inset - expected) > 0.5)
+          failures.push(`Popover ${side.toLowerCase()} inset: ${inset}px, expected ${expected}px`);
       }
     }
     return failures;

@@ -30,6 +30,7 @@
   "modified": [
     "bun.lock",
     "themes/article/app/components/Article.tsx",
+    "themes/article/app/components/ArticlePage.tsx",
     "themes/article/app/root.tsx",
     "themes/article/app/routes/$slug.tsx",
     "themes/article/app/routes/[_public].$.tsx",
@@ -40,6 +41,7 @@
     "themes/book/app/components/ArticlePage.tsx",
     "themes/book/app/root.tsx",
     "themes/book/app/routes/$.tsx",
+    "themes/book/app/utils/loaders.server.ts",
     "themes/book/package.json",
     "themes/book/server.ts",
     "themes/book/vite.config.ts"

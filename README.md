@@ -83,10 +83,20 @@ in the page. The theme reads it through `@astra-spec/mystra/publication` and
 adds:
 
 - inline references, hover previews and record dialogs from astra-ui;
+- placed findings, prior insights and sub-analyses as the card their
+  references preview, drawn by astra-ui;
+- a placed decision as astra-ui's decision card: its rationale, its options
+  with the reason each excluded one was set aside, and the evidence behind
+  it, one view at a time;
+- under a placed output, which stays MyST's own figure or table, a
+  **Provenance** dropdown listing the decisions and source data behind it;
+- in an inputs or outputs registry, which stays MyST's own table, each id as
+  the reference of its record;
 - an **ASTRA Inventory** view of the page's analysis, linked from the document
   outline and reachable at `#astra-inventory`;
 - in-place reading of cited arXiv papers (DOIs `10.48550/arXiv.<id>`) with
   pdf.js, falling back to the DOI link;
+- the ASTRA mark as the favicon, for a site that sets no `favicon`;
 - the MySTRA viewer integration below.
 
 If the publication is missing or invalid, the plain MyST content still renders.
@@ -115,14 +125,26 @@ route, reloads through `MYSTRA_RELOAD_URL`, and answers
   files it changes (`modified`). CI fails if the two drift apart
   (`astra/scripts/check-upstream-diff.mjs`).
 - The ASTRA code lives in `packages/astra` (`@astra-spec/theme-astra`). Each
-  theme only imports it: the stylesheet and renderers in `app/root.tsx`, the
-  publication provider in its page route, the inventory link in its outline,
-  and the viewer in `server.ts`. `vite.config.ts` makes browser files refer to
-  each other relatively, so the viewer can serve them under any path.
+  theme only imports it: the stylesheet, renderers and favicon links in
+  `app/root.tsx`, the publication provider in its page route, the inventory
+  link in its outline, the viewer in `server.ts`, and in
+  `app/utils/loaders.server.ts` the ASTRA favicon, served when the site names
+  none. `vite.config.ts` makes browser files refer to each other relatively,
+  so the viewer can serve them under any path.
+- astra-ui draws every ASTRA element. The theme's stylesheet
+  (`packages/astra/styles/astra.css`) maps MyST's tokens onto astra-ui's roles
+  and places astra-ui in the page; it holds no rule for an astra-ui class, and
+  a test fails if one is added. A change to a component in astra-ui therefore
+  reaches the theme with the next release of `@astra-spec/ui`.
 - Two fixes to the article theme bring it in line with the book theme, and
   are candidates for upstream: it gains the `_public` route, and its server
   fetches `objects.inv`, `myst.xref.json` and `myst.search.json` from the
   content server, without which `myst build --html` fails.
+- A third fix to the article theme is a candidate for upstream too. The bar
+  that heads a supporting page takes its colours from MyST's tokens, as the
+  Binder button in it already does. Upstream gives its **Back to Article** and
+  **Download** buttons a light background in both schemes, so their text is
+  hard to read in dark mode.
 
 To move to a new myst-theme release:
 

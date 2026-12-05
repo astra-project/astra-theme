@@ -5,15 +5,11 @@ import {
   type ResolvedAnalysisIndex,
 } from '@astra-spec/sdk/reports';
 import { recordId } from '@astra-spec/ui/model';
-import { Prose } from '@astra-spec/ui/primitives';
 import type { GenericNode } from 'myst-common';
 
+import { AstraPlacedRecord } from '../preview';
 import {
-  BlockKindLabel,
-  displayScope,
   NeutralNode,
-  nodeClassName,
-  nodeHtmlId,
   useAstraRecord,
 } from '../rendererUtils';
 
@@ -96,17 +92,15 @@ function descriptionVisibilityIsAmbiguous(
   );
 }
 
-/** Preserve the placed finding card while sourcing its content from the SDK. */
+/** A placed finding: its claim, and the scope and description its author shows. */
 export function AstraFinding({ node }: AstraFindingProps): React.ReactElement {
   const located = useAstraRecord(node, 'finding');
-  const rootClass = nodeClassName(node, 'astra-finding');
 
   if (!located) {
     return <NeutralNode node={node} recognitionClass="astra-finding" />;
   }
 
-  const { publication, universe, record } = located;
-  const scope = displayScope(record.scope, universe);
+  const { publication, universe, record, analysis } = located;
   const hasNeutralFallback = Boolean(node.children?.length);
   const descriptionAppearsInNeutral = Boolean(
     record.description &&
@@ -130,22 +124,22 @@ export function AstraFinding({ node }: AstraFindingProps): React.ReactElement {
     record.description && (!hasNeutralFallback || descriptionAppearsInNeutral),
   );
   return (
-    <div className={rootClass} id={nodeHtmlId(node)}>
-      <BlockKindLabel kind="finding" className="astra-finding__kind" />
-      <div className="astra-finding__claim">
-        <Prose text={record.claim} field="claim" />
-      </div>
-      {showScope && scope ? (
-        <span className="astra-scope-chip">
-          <Prose text={scope} />
-        </span>
-      ) : null}
-      {showDescription && record.description ? (
-        <div className="astra-finding__description">
-          <Prose text={record.description} field="description" />
-        </div>
-      ) : null}
-    </div>
+    <AstraPlacedRecord
+      node={node}
+      recognitionClass="astra-finding"
+      publication={publication}
+      universeRef={universe}
+      entry={{
+        kind: 'record',
+        analysis,
+        // What the author hid where the finding is placed stays hidden.
+        record: {
+          ...record,
+          scope: showScope ? record.scope : undefined,
+          description: showDescription ? record.description : undefined,
+        },
+      }}
+    />
   );
 }
 

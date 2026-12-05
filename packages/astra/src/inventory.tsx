@@ -56,7 +56,7 @@ export function AstraInventory({
   return createPortal(
     <div className="astra-ui astra-isolate">
       <DetailDialog
-        className="astra-inventory-dialog"
+        layout="page"
         title={analysisTitle(publication.activeAnalysis)}
         kindLabel="Inventory"
         onClose={close}

@@ -86,9 +86,10 @@ node --test check-rendering.test.mjs
 ```
 
 Every capture runs `check-rendering.mjs`: visible glyphs must resolve the ASTRA
-colour token of their kind and use it, and the preview card must keep its
-19px/20px inset, which catches host padding that would double it. A failed
-check fails the job before anything is deployed.
+colour token of their kind and use it, and the preview card must keep the frame
+and the inset astra-ui gives it, which catches a border the page's reset removed
+and padding a host wrapper added. A failed check fails the job before anything
+is deployed.
 
 ## CI and Vercel
 

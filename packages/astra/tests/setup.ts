@@ -28,3 +28,13 @@ if (typeof HTMLDialogElement !== 'undefined') {
     });
   }
 }
+
+// jsdom has no layout, so nothing ever resizes. The stock MyST table watches
+// its width to offer scrolling, and only needs the observer to exist.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
