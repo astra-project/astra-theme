@@ -31,7 +31,7 @@ const THEMES = {
       'The MyST book theme with ASTRA analyses: inline references, previews, record dialogs and the analysis inventory.',
   },
 };
-const SOURCE = 'https://github.com/LightconeResearch/astra-theme';
+const SOURCE = 'https://github.com/astra-project/astra-theme';
 const LICENSE = 'BSD-3-Clause';
 const LEGAL = ['LICENSE', 'NOTICE', 'FONT-LICENSES'];
 

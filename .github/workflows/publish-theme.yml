@@ -1,13 +1,17 @@
 name: Publish themes
 
 # Pushing a tag such as `v0.1.0` publishes both themes at that version. Each is
-# packaged by astra/scripts/package-theme.mjs, pushed to its deploy repository
-# (main mirrors the latest build and the tag pins this one) and attached as a
-# zip to the GitHub release. The version lives in the tag and in the published
-# template.yml; nothing is committed back.
+# packaged by astra/scripts/package-theme.mjs, zipped with template.yml at the
+# root of the archive and attached to the tag's GitHub release as
+# astra-<theme>-theme.zip. MyST loads a template from any `.zip` URL, so the
+# release is all there is to publish:
 #
-# Each deploy repository needs a deploy key with write access, whose private
-# half is the secret named in the matrix (DEPLOY_KEY_ARTICLE, DEPLOY_KEY_BOOK).
+#   .../releases/download/v0.1.0/astra-article-theme.zip   that version
+#   .../releases/latest/download/astra-article-theme.zip   the latest release
+#
+# The asset names carry no version, which keeps both URLs predictable. The
+# version lives in the tag and in the packaged template.yml; nothing is
+# committed back.
 #
 # Cut a release:
 #   git tag v0.1.0 && git push origin v0.1.0
@@ -34,13 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - theme: book
-            deploy_repo: LightconeResearch/astra-book-theme
-            deploy_key: DEPLOY_KEY_BOOK
-          - theme: article
-            deploy_repo: LightconeResearch/astra-article-theme
-            deploy_key: DEPLOY_KEY_ARTICLE
+        theme: [book, article]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -55,34 +53,11 @@ jobs:
       - name: Package the template
         run: node astra/scripts/package-theme.mjs ${{ matrix.theme }} --out dist-publish --version "$VERSION"
 
-      - name: Push to the deploy repository
-        env:
-          DEPLOY_KEY: ${{ secrets[matrix.deploy_key] }}
-        run: |
-          set -euo pipefail
-          test -n "${DEPLOY_KEY}" || { echo "secret ${{ matrix.deploy_key }} is not set"; exit 1; }
-          key="$RUNNER_TEMP/deploy_key"
-          printf '%s\n' "$DEPLOY_KEY" > "$key"
-          chmod 600 "$key"
-          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
-          cd dist-publish
-          git init -q
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -q -m "Publish ${VERSION}"
-          git branch -M main
-          git remote add origin "git@github.com:${{ matrix.deploy_repo }}.git"
-          # main mirrors the latest build without accumulating binary history;
-          # each version keeps its own tag so projects can pin it.
-          git push -f origin main
-          git tag -f "${VERSION}"
-          git push -f origin "refs/tags/${VERSION}"
-
       - name: Package the zip
-        run: (cd dist-publish && zip -qr "../astra-${{ matrix.theme }}-theme-${VERSION}.zip" . -x '.git/*')
+        run: (cd dist-publish && zip -qr "../astra-${{ matrix.theme }}-theme.zip" .)
 
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.VERSION }}
-          files: astra-${{ matrix.theme }}-theme-${{ env.VERSION }}.zip
+          files: astra-${{ matrix.theme }}-theme.zip
+          fail_on_unmatched_files: true
