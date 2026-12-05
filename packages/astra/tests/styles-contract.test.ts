@@ -120,4 +120,10 @@ describe('shared ASTRA stylesheet contract', () => {
       /\.astra-inputs \.astra-id,\s*\.astra-outputs \.astra-id \{[^}]*font-weight: 500;[^}]*text-decoration: underline;/,
     );
   });
+
+  it('sets the article title header on a band, unless it has a banner image', () => {
+    expect(css).toMatch(
+      /\.myst-article-header:not\(:has\(> \.myst-article-header-background\)\) \{[^}]*background: var\(--astra-color-surface-muted\);[^}]*border-bottom: 1px solid var\(--astra-color-border\);/,
+    );
+  });
 });

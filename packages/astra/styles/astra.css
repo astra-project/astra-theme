@@ -58,6 +58,16 @@
   --astra-theme-radius: 3px;
 }
 
+/* The article theme's title header is a full-bleed band, one step down the
+   surface ramp from the page, closed by a hairline. flow-root keeps the
+   header's own margins inside the band. A header with a banner image keeps
+   upstream's look: its image sits behind the header's background. */
+.myst-article-header:not(:has(> .myst-article-header-background)) {
+  display: flow-root;
+  background: var(--astra-color-surface-muted);
+  border-bottom: 1px solid var(--astra-color-border);
+}
+
 /* The brand faces: body text everywhere, headings outside astra-ui, whose own
    components set their faces. Both rules have no more specificity than the
    ones they replace, so a site's own stylesheet can still change them. */
