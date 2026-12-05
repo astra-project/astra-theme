@@ -1,11 +1,12 @@
 import { useBaseurl } from '@myst-theme/providers';
 import { previewHref } from './viewerTransport';
 import * as React from 'react';
-import type {
-  ResolvedAnalysisNode,
-  ResolvedInsight,
-  ResolvedRecord,
-} from '@astra-spec/sdk';
+import type { Analysis } from '@astra-spec/sdk/reports';
+import {
+  locateRecord,
+  type LocatedRecord,
+  type RecordKind,
+} from '@astra-spec/ui/model';
 import type { GenericNode } from 'myst-common';
 import { MyST } from 'myst-to-react';
 
@@ -14,31 +15,12 @@ import {
   type AstraPublication,
 } from './publication/AstraPublicationProvider';
 
-type UnknownRecord = Record<string, unknown>;
+import {
+  astraNodeMetadata,
+  type AstraNodeMetadata,
+} from '@astra-spec/mystra/publication';
 
-export interface AstraNodeMetadata extends UnknownRecord {
-  kind?: unknown;
-  id?: unknown;
-  canonicalPath?: unknown;
-  analysisPath?: unknown;
-  href?: unknown;
-  type?: unknown;
-  col?: unknown;
-  filter?: unknown;
-  product?: unknown;
-  selection?: unknown;
-  unit?: unknown;
-}
-
-/** Read only MySTRA's canonical node metadata; identifiers are presentation only. */
-export function astraMetadata(node: GenericNode): AstraNodeMetadata | undefined {
-  const data = node.data;
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return undefined;
-  const value = (data as UnknownRecord).astra;
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as AstraNodeMetadata)
-    : undefined;
-}
+export { astraNodeMetadata, type AstraNodeMetadata };
 
 export function stringMetadata(
   metadata: AstraNodeMetadata | undefined,
@@ -49,15 +31,54 @@ export function stringMetadata(
 }
 
 /**
+ * The universe a placed request is read in: the page's unless the node names
+ * its own. The publication itself is never copied, so its identity stays stable
+ * for memoized consumers. Undefined when the node names an unknown universe.
+ */
+export function requestUniverse(
+  publication: AstraPublication,
+  metadata: AstraNodeMetadata | undefined,
+): { universe: string | undefined } | undefined {
+  const universe = metadata?.universe;
+  if (universe === undefined) return { universe: publication.universe };
+  if (
+    typeof universe !== 'string' ||
+    publication.index.elementByRef.get(universe)?.collection !== 'universes'
+  )
+    return undefined;
+  return { universe };
+}
+
+/** The page publication and the universe a placed node is read in. */
+export interface AstraRequest {
+  publication: AstraPublication;
+  universe: string | undefined;
+}
+
+export function useAstraRequest(
+  metadata: AstraNodeMetadata | undefined,
+): AstraRequest | undefined {
+  const publication = useAstraPublication();
+  if (!publication) return undefined;
+  const request = requestUniverse(publication, metadata);
+  return request && { publication, universe: request.universe };
+}
+
+/** A universe ref's own id: `calibration.universes.c000` → `c000`. */
+export function universeId(universeRef: string): string {
+  return universeRef.slice(universeRef.lastIndexOf('.') + 1);
+}
+
+/**
  * Preserve the released reader-facing scope: the active universe is already
  * page-wide context, so its conventional trailing clause is not repeated.
  */
 export function displayScope(
   scope: string | undefined,
-  universeId: string | undefined,
+  universeRef: string | undefined,
 ): string | undefined {
-  if (!scope || !universeId) return scope || undefined;
-  const escaped = universeId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (!scope || !universeRef) return scope || undefined;
+  const escaped = universeId(universeRef).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const clause = new RegExp(
     `\\s*(?:[,;:\u2014\u2013-]|\\b(?:under|in|for)\\s+the\\b)?\\s*(?:the\\s+)?${escaped}\\s+universe\\b`,
     'gi',
@@ -79,7 +100,9 @@ export function nodeClassName(node: GenericNode, fallback = ''): string {
   const value = (node as { class?: unknown }).class;
   if (typeof value === 'string') return value;
   if (Array.isArray(value)) {
-    return value.filter((item): item is string => typeof item === 'string').join(' ');
+    return value
+      .filter((item): item is string => typeof item === 'string')
+      .join(' ');
   }
   return fallback;
 }
@@ -124,62 +147,73 @@ export function NeutralNode({
   return <MyST ast={clone} />;
 }
 
-type RecordKind = ResolvedRecord['kind'];
-type RecordForKind<K extends RecordKind> = K extends
-  | 'finding'
-  | 'prior_insight'
-  ? ResolvedInsight
-  : Extract<ResolvedRecord, { kind: K }>;
+/** The SDK element type astra-ui's locateRecord returns for a record kind. */
+export type RecordOf<K extends RecordKind> = (LocatedRecord & {
+  kind: K;
+})['record'];
 
-export interface LocatedRecord<K extends RecordKind> {
-  publication: AstraPublication;
-  record: RecordForKind<K>;
-  analysis: ResolvedAnalysisNode;
+export interface LocatedAstraRecord<K extends RecordKind> extends AstraRequest {
+  record: RecordOf<K>;
+  analysis: Analysis;
 }
 
-/** Canonical SDK lookup for one placed record. */
+/** Look up the placed element and its owner without parsing its ref. */
 export function useAstraRecord<K extends RecordKind>(
   node: GenericNode,
   kind: K,
-): LocatedRecord<K> | undefined {
-  const publication = useAstraPublication();
-  const metadata = astraMetadata(node);
-  if (!publication || metadata?.kind !== kind) return undefined;
-  const canonicalPath = stringMetadata(metadata, 'canonicalPath');
-  if (!canonicalPath) return undefined;
-  const record = publication.index.recordByPath.get(canonicalPath);
-  const analysis = publication.index.analysisByRecordPath.get(canonicalPath);
-  if (!record || record.kind !== kind || !analysis) return undefined;
+): LocatedAstraRecord<K> | undefined {
+  const metadata = astraNodeMetadata(node);
+  const request = useAstraRequest(metadata);
+  if (!request || metadata?.kind !== kind) return undefined;
+  const ref = stringMetadata(metadata, 'ref');
+  const located = ref ? locateRecord(request.publication.index, ref) : undefined;
+  if (located?.kind !== kind) return undefined;
   return {
-    publication,
-    record: record as RecordForKind<K>,
-    analysis,
+    ...request,
+    record: located.record as RecordOf<K>,
+    analysis: located.analysis,
   };
 }
 
-export interface LocatedAnalysis {
-  publication: AstraPublication;
-  analysis: ResolvedAnalysisNode;
+/** Analysis keys include the root's empty string. */
+export function analysisKeyMetadata(
+  metadata: AstraNodeMetadata | undefined,
+): string | undefined {
+  return typeof metadata?.analysisKey === 'string'
+    ? metadata.analysisKey
+    : undefined;
+}
+
+export interface LocatedAnalysis extends AstraRequest {
+  analysis: Analysis;
   href?: string;
 }
 
 /** Canonical SDK lookup for an analysis reference/card. */
-export function useAstraAnalysis(node: GenericNode): LocatedAnalysis | undefined {
-  const publication = useAstraPublication();
+export function useAstraAnalysis(
+  node: GenericNode,
+): LocatedAnalysis | undefined {
   const baseurl = useBaseurl();
-  const metadata = astraMetadata(node);
-  if (!publication || metadata?.kind !== 'analysis') return undefined;
-  const analysisPath = stringMetadata(metadata, 'analysisPath');
-  const analysis = analysisPath
-    ? publication.index.analysisByPath.get(analysisPath)
-    : undefined;
+  const metadata = astraNodeMetadata(node);
+  const request = useAstraRequest(metadata);
+  if (!request || metadata?.kind !== 'analysis') return undefined;
+  const analysisKey = analysisKeyMetadata(metadata);
+  const analysis =
+    analysisKey === undefined
+      ? undefined
+      : request.publication.index.analysisByKey.get(analysisKey);
   if (!analysis) return undefined;
-  const href = previewHref(safeNavigationHref(stringMetadata(metadata, 'href')), baseurl);
-  return { publication, analysis, ...(href ? { href } : {}) };
+  const href = previewHref(
+    safeNavigationHref(stringMetadata(metadata, 'href')),
+    baseurl,
+  );
+  return { ...request, analysis, ...(href ? { href } : {}) };
 }
 
 /** Relative or explicit HTTP(S) navigation only. */
-export function safeNavigationHref(value: string | undefined): string | undefined {
+export function safeNavigationHref(
+  value: string | undefined,
+): string | undefined {
   if (!value || /[\u0000-\u001f\u007f]/.test(value)) return undefined;
   const href = value.trim();
   if (!href || /^[\\/]{2}/.test(href)) return undefined;

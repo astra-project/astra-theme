@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The upstream check compares this branch with the vendor branch it merges.
+          fetch-depth: 0
+      - run: git fetch --no-tags origin vendor/myst-theme:vendor/myst-theme
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - run: node astra/scripts/check-upstream-diff.mjs
+      # As upstream's CI: build every package and theme, check types, run the tests.
+      - run: bun run build
+      - run: bun run compile
+      - run: bun run test

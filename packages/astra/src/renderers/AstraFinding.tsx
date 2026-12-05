@@ -1,5 +1,10 @@
 import * as React from 'react';
-import type { ResolvedInsight } from '@astra-spec/sdk';
+import {
+  getEvidenceOutput,
+  type Insight,
+  type ResolvedAnalysisIndex,
+} from '@astra-spec/sdk/reports';
+import { recordId } from '@astra-spec/ui/model';
 import { Prose } from '@astra-spec/ui/primitives';
 import type { GenericNode } from 'myst-common';
 
@@ -11,7 +16,6 @@ import {
   nodeHtmlId,
   useAstraRecord,
 } from '../rendererUtils';
-import type { AstraPublication } from '../publication/AstraPublicationProvider';
 
 export interface AstraFindingProps {
   node: GenericNode;
@@ -36,7 +40,9 @@ function normalizedProse(value: string): string {
 /** MySTRA keeps authored show/hide choices only in the neutral subtree. */
 function neutralIncludes(node: GenericNode, value: string): boolean {
   const expected = normalizedProse(value);
-  return Boolean(expected) && normalizedProse(nodeText(node)).includes(expected);
+  return (
+    Boolean(expected) && normalizedProse(nodeText(node)).includes(expected)
+  );
 }
 
 function isNeutralScopeNode(node: GenericNode, scope: string): boolean {
@@ -49,47 +55,45 @@ function isNeutralScopeNode(node: GenericNode, scope: string): boolean {
 }
 
 function neutralIncludesScope(node: GenericNode, scope: string): boolean {
-  return (node.children ?? []).some((child) => isNeutralScopeNode(child, scope));
+  return (node.children ?? []).some((child) =>
+    isNeutralScopeNode(child, scope),
+  );
 }
 
 /**
  * A Markdown source string cannot be compared losslessly with its rendered
  * MDAST text (entities and reference definitions are two common examples).
  * If unmatched body nodes remain, preserve the authored neutral subtree
- * instead of guessing that notes were hidden and silently dropping content.
+ * instead of guessing that the description was hidden and silently dropping it.
  */
-function notesVisibilityIsUncertain(node: GenericNode, scope?: string): boolean {
+function descriptionVisibilityIsUncertain(
+  node: GenericNode,
+  scope?: string,
+): boolean {
   return (node.children ?? []).some(
     (child) =>
-      child.type !== 'heading' &&
-      !(scope && isNeutralScopeNode(child, scope)),
+      child.type !== 'heading' && !(scope && isNeutralScopeNode(child, scope)),
   );
 }
 
-function notesVisibilityIsAmbiguous(
-  record: ResolvedInsight,
-  publication: AstraPublication,
+/** The description's text also occurs in another part MySTRA may render. */
+function descriptionVisibilityIsAmbiguous(
+  record: Insight,
+  index: ResolvedAnalysisIndex,
 ): boolean {
-  if (!record.notes) return false;
-  const notes = normalizedProse(record.notes);
+  if (!record.description) return false;
+  const description = normalizedProse(record.description);
   const competingText = [record.claim, record.scope];
-  for (const evidence of record.evidence) {
-    competingText.push(
-      evidence.quote?.exact,
-      evidence.doi,
-      evidence.artifact,
-    );
-    const output = evidence.resolvedOutputPath
-      ? publication.index.recordByPath.get(evidence.resolvedOutputPath)
-      : undefined;
-    if (output?.kind === 'output') {
-      competingText.push(output.id, output.label, output.description);
+  record.evidence.forEach((evidence, position) => {
+    competingText.push(evidence.quote?.exact, evidence.doi, evidence.artifact);
+    const output = getEvidenceOutput(index, record.ref, position);
+    if (output) {
+      competingText.push(recordId(output), output.label, output.description);
     }
-  }
-  return competingText.some((value) => {
-    if (!value) return false;
-    return normalizedProse(value).includes(notes);
   });
+  return competingText.some(
+    (value) => value && normalizedProse(value).includes(description),
+  );
 }
 
 /** Preserve the placed finding card while sourcing its content from the SDK. */
@@ -101,20 +105,20 @@ export function AstraFinding({ node }: AstraFindingProps): React.ReactElement {
     return <NeutralNode node={node} recognitionClass="astra-finding" />;
   }
 
-  const { publication, record } = located;
-  const scope = displayScope(
-    record.scope,
-    publication.document.universe.universeId,
-  );
+  const { publication, universe, record } = located;
+  const scope = displayScope(record.scope, universe);
   const hasNeutralFallback = Boolean(node.children?.length);
-  const notesAppearInNeutral = Boolean(
-    record.notes && hasNeutralFallback && neutralIncludes(node, record.notes),
+  const descriptionAppearsInNeutral = Boolean(
+    record.description &&
+      hasNeutralFallback &&
+      neutralIncludes(node, record.description),
   );
   if (
     hasNeutralFallback &&
-    record.notes &&
-    (notesVisibilityIsAmbiguous(record, publication) ||
-      (!notesAppearInNeutral && notesVisibilityIsUncertain(node, record.scope)))
+    record.description &&
+    (descriptionVisibilityIsAmbiguous(record, publication.index) ||
+      (!descriptionAppearsInNeutral &&
+        descriptionVisibilityIsUncertain(node, record.scope)))
   ) {
     return <NeutralNode node={node} recognitionClass="astra-finding" />;
   }
@@ -122,9 +126,8 @@ export function AstraFinding({ node }: AstraFindingProps): React.ReactElement {
     record.scope &&
       (!hasNeutralFallback || neutralIncludesScope(node, record.scope)),
   );
-  const showNotes = Boolean(
-    record.notes &&
-      (!hasNeutralFallback || notesAppearInNeutral),
+  const showDescription = Boolean(
+    record.description && (!hasNeutralFallback || descriptionAppearsInNeutral),
   );
   return (
     <div className={rootClass} id={nodeHtmlId(node)}>
@@ -137,9 +140,9 @@ export function AstraFinding({ node }: AstraFindingProps): React.ReactElement {
           <Prose text={scope} />
         </span>
       ) : null}
-      {showNotes && record.notes ? (
-        <div className="astra-finding__notes">
-          <Prose text={record.notes} field="notes" />
+      {showDescription && record.description ? (
+        <div className="astra-finding__description">
+          <Prose text={record.description} field="description" />
         </div>
       ) : null}
     </div>

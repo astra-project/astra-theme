@@ -7,19 +7,33 @@ describe('displayScope', () => {
     expect(
       displayScope(
         'LRG1/LRG2/LRG3/ELG1 under the baseline universe.',
-        'baseline',
+        'universes.baseline',
       ),
     ).toBe('LRG1/LRG2/LRG3/ELG1.');
-    expect(displayScope('All tracers, baseline universe.', 'baseline')).toBe(
-      'All tracers.',
-    );
-    expect(displayScope('baseline universe.', 'baseline')).toBeUndefined();
-    expect(displayScope('The baseline sample.', 'baseline')).toBe(
+    expect(
+      displayScope('All tracers, baseline universe.', 'universes.baseline'),
+    ).toBe('All tracers.');
+    expect(
+      displayScope('baseline universe.', 'universes.baseline'),
+    ).toBeUndefined();
+    expect(displayScope('The baseline sample.', 'universes.baseline')).toBe(
       'The baseline sample.',
     );
-    expect(displayScope('All tracers in the c000 universe.', 'c000')).toBe(
-      'All tracers.',
+    expect(
+      displayScope(
+        'All tracers in the c000 universe.',
+        'calibration.universes.c000',
+      ),
+    ).toBe('All tracers.');
+  });
+
+  it('keeps the scope without a universe or for another universe', () => {
+    expect(displayScope('All tracers, baseline universe.', undefined)).toBe(
+      'All tracers, baseline universe.',
     );
+    expect(
+      displayScope('All tracers, baseline universe.', 'universes.c000'),
+    ).toBe('All tracers, baseline universe.');
   });
 });
 

@@ -1,22 +1,21 @@
-import type { LinksFunction, V2_MetaFunction, LoaderFunction } from '@remix-run/node';
-import tailwind from '~/styles/app.css';
-import thebeCoreCss from 'thebe-core/dist/lib/thebe-core.css';
+import type { LinksFunction, LoaderFunction } from 'react-router';
+import '~/styles/app.css';
+import 'thebe-core/dist/lib/thebe-core.css';
+import '@astra-spec/theme-astra/styles/astra.css';
 import { getConfig } from '~/utils/loaders.server';
 import type { SiteLoader } from '@myst-theme/common';
+import { normalizeBaseURL } from '@myst-theme/common';
 import {
   Document,
-  Error404,
-  ErrorUnhandled,
   responseNoSite,
-  getMetaTagsForSite,
-  getThemeSession,
   ContentReload,
   SkipTo,
   renderers as defaultRenderers,
 } from '@myst-theme/site';
+export { AppErrorBoundary as ErrorBoundary } from '@myst-theme/site';
 import { createSearch as createMiniSearch } from '@myst-theme/search-minisearch';
-import { isRouteErrorResponse, Outlet, useLoaderData, useRouteError } from '@remix-run/react';
-import { SearchFactoryProvider, mergeRenderers, Theme } from '@myst-theme/providers';
+import { Outlet, useLoaderData } from 'react-router';
+import { SearchFactoryProvider, mergeRenderers } from '@myst-theme/providers';
 import type { NodeRenderers } from '@myst-theme/providers';
 import type { ISearch, MystSearchIndex } from '@myst-theme/search';
 import { SEARCH_ATTRIBUTES_ORDERED } from '@myst-theme/search';
@@ -24,18 +23,8 @@ import { SEARCH_ATTRIBUTES_ORDERED } from '@myst-theme/search';
 import { JUPYTER_RENDERERS } from '@myst-theme/jupyter';
 import { LANDING_PAGE_RENDERERS } from '@myst-theme/landing-pages';
 import { ANY_RENDERERS } from '@myst-theme/anywidget';
+import { ASTRA_RENDERERS, PreviewReload } from '@astra-spec/theme-astra';
 import { useCallback } from 'react';
-
-// ── ASTRA renderer overlay ─────────────────────────────────────────────────
-// Merged LAST so its class-selector renderers win for `astra-*` nodes; every
-// other node falls back to the stock book-theme renderer. See packages/astra.
-import {
-  ASTRA_RENDERERS,
-  ASTRA_THEME_ATTRIBUTES,
-  LIGHTCONE_BRAND_CLASS,
-  PreviewReload,
-} from '@astra-spec/theme-astra';
-import astraStyles from '@astra-spec/theme-astra/styles/astra.css';
 
 const RENDERERS: NodeRenderers = mergeRenderers([
   defaultRenderers,
@@ -45,51 +34,8 @@ const RENDERERS: NodeRenderers = mergeRenderers([
   ASTRA_RENDERERS,
 ]);
 
-/**
- * MyST's error pages render outside the publication provider, and the stock
- * boundary hands Document no brand props, so every --astra-* token would be
- * undefined there and the page would lose the palette and the serif faces.
- * Brand the document root exactly as the app does; the body is upstream's.
- */
-export function ErrorBoundary() {
-  const error = useRouteError();
-  return (
-    <Document
-      theme={Theme.light}
-      htmlClassName={LIGHTCONE_BRAND_CLASS}
-      themeAttributes={[...ASTRA_THEME_ATTRIBUTES]}
-    >
-      <main className="article-grid subgrid-gap col-screen">
-        <article className="article">
-          {isRouteErrorResponse(error) ? (
-            <Error404 />
-          ) : (
-            <ErrorUnhandled
-              error={error as Parameters<typeof ErrorUnhandled>[0]['error']}
-            />
-          )}
-        </article>
-      </main>
-    </Document>
-  );
-}
-
-export const meta: V2_MetaFunction<typeof loader> = ({ data }) => {
-  return getMetaTagsForSite({
-    title: data?.config?.title,
-    description: data?.config?.description,
-    twitter: data?.config?.options?.twitter,
-  });
-};
-
 export const links: LinksFunction = () => {
   return [
-    { rel: 'stylesheet', href: tailwind },
-    { rel: 'stylesheet', href: thebeCoreCss },
-    // ASTRA design system (Lightcone Research branding) — layered over
-    // book-theme's styles. Brand typefaces: Quattrocento (headings),
-    // Alegreya (subheadings/labels), Newsreader (body).
-    { rel: 'stylesheet', href: astraStyles },
     {
       rel: 'stylesheet',
       href: 'https://cdn.jsdelivr.net/npm/jupyter-matplotlib@0.11.3/css/mpl_widget.css',
@@ -101,28 +47,23 @@ export const links: LinksFunction = () => {
   ];
 };
 
-export const loader: LoaderFunction = async ({
-  request,
-}): Promise<SiteLoader & { RELOAD_URL?: string }> => {
-  const baseURL = process.env.MYSTRA_BASE_URL || process.env.BASE_URL || undefined;
-  const [config, themeSession] = await Promise.all([
-    getConfig().catch(() => null),
-    getThemeSession(request),
-  ]);
+export const loader: LoaderFunction = async (): Promise<SiteLoader> => {
+  const baseURL = normalizeBaseURL(process.env.BASE_URL ?? '');
+  const config = await getConfig().catch(() => null);
   if (!config) throw responseNoSite();
   const data = {
-    theme: themeSession.getTheme(),
     config,
     CONTENT_CDN_PORT: process.env.CONTENT_CDN_PORT ?? 3100,
-    MODE: (process.env.MODE ?? 'app') as 'app' | 'static',
+    STATIC_BUILD: !!import.meta.env.VITE_BUILD_HTML,
     BASE_URL: baseURL,
-    RELOAD_URL: process.env.MYSTRA_RELOAD_URL || undefined,
+    MYSTRA_RELOAD_URL: process.env.MYSTRA_RELOAD_URL,
   };
   return data;
 };
 
 function createSearch(index: MystSearchIndex): ISearch {
   const options = {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     fields: SEARCH_ATTRIBUTES_ORDERED as any as string[],
     storeFields: ['hierarchy', 'content', 'url', 'type', 'id', 'position'],
     idField: 'id',
@@ -182,9 +123,9 @@ function NoCSSWarning() {
   );
 }
 
-export default function AppWithReload() {
-  const { theme, config, CONTENT_CDN_PORT, MODE, BASE_URL, RELOAD_URL } = useLoaderData<
-    SiteLoader & { RELOAD_URL?: string }
+export default function App() {
+  const { config, CONTENT_CDN_PORT, STATIC_BUILD, BASE_URL, MYSTRA_RELOAD_URL } = useLoaderData<
+    SiteLoader & { MYSTRA_RELOAD_URL?: string }
   >();
 
   const searchFactory = useCallback((index: MystSearchIndex) => createSearch(index), []);
@@ -192,19 +133,15 @@ export default function AppWithReload() {
   return (
     <SearchFactoryProvider factory={searchFactory}>
       <Document
-        htmlClassName={LIGHTCONE_BRAND_CLASS}
-        themeAttributes={[...ASTRA_THEME_ATTRIBUTES]}
-        theme={theme}
         config={config}
         scripts={
-          MODE === 'static' ? undefined : RELOAD_URL ? (
-            <PreviewReload url={RELOAD_URL} />
+          STATIC_BUILD ? undefined : MYSTRA_RELOAD_URL ? (
+            <PreviewReload url={MYSTRA_RELOAD_URL} />
           ) : (
             <ContentReload port={CONTENT_CDN_PORT} />
           )
         }
-        staticBuild={MODE === 'static'}
-        useLocalStorage={MODE === 'static' || !!RELOAD_URL}
+        staticBuild={STATIC_BUILD}
         baseurl={BASE_URL}
         renderers={RENDERERS}
         head={

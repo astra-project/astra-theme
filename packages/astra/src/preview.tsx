@@ -5,7 +5,12 @@ import {
   type RecordPreviewReferenceRenderer,
 } from '@astra-spec/ui/components';
 import { LabelsProvider, type AstraLabelOverrides } from '@astra-spec/ui/lib';
-import { analysisTitle, recordTitle, type SurfaceKind } from '@astra-spec/ui/model';
+import {
+  analysisTitle,
+  recordKind,
+  recordTitle,
+  type SurfaceKind,
+} from '@astra-spec/ui/model';
 import { PreviewPopover } from '@astra-spec/ui/primitives';
 
 import { AstraPreviewCite } from './cite';
@@ -15,10 +20,11 @@ import {
   type AstraPublication,
 } from './publication/AstraPublicationProvider';
 import { displayScope } from './rendererUtils';
-import { useAstraColorScheme } from './themeScope';
 
 export interface AstraPreviewPopoverProps {
   publication: AstraPublication;
+  /** The universe the record is read in; a placed request may differ from the page. */
+  universeRef: string | undefined;
   entry: RecordPreviewEntry;
   trigger: React.ReactElement;
   /** Keep the legacy trigger hotspot/inline styling without vendoring positioning. */
@@ -42,7 +48,7 @@ const PREVIEW_LABELS = {
 function entryKind(entry: RecordPreviewEntry): SurfaceKind | 'value' {
   if (entry.kind === 'value') return 'value';
   if (entry.kind === 'analysis') return 'analysis';
-  return entry.record.kind;
+  return recordKind(entry.record);
 }
 
 function entryTitle(entry: RecordPreviewEntry): string {
@@ -52,8 +58,8 @@ function entryTitle(entry: RecordPreviewEntry): string {
 }
 
 function entryForPreview(
-  publication: AstraPublication,
   entry: RecordPreviewEntry,
+  universeRef: string | undefined,
 ): RecordPreviewEntry {
   // The released analysis preview intentionally showed its title and counts,
   // while the full analysis page remains the source of descriptive copy.
@@ -62,30 +68,12 @@ function entryForPreview(
       ? { ...entry, analysis: { ...entry.analysis, description: undefined } }
       : entry;
   }
-  if (
-    entry.kind === 'record' &&
-    entry.record.kind === 'input' &&
-    entry.record.from &&
-    entry.record.resolvedFrom
-  ) {
-    // Keep the authored alias visible, as it was in the released input card;
-    // the canonical target remains available to details and provenance.
-    return {
-      ...entry,
-      record: { ...entry.record, resolvedFrom: undefined },
-    };
-  }
-  if (
-    entry.kind !== 'record' ||
-    (entry.record.kind !== 'finding' && entry.record.kind !== 'prior_insight')
-  ) {
-    return entry;
-  }
-  const scope = displayScope(
-    entry.record.scope,
-    publication.document.universe.universeId,
-  );
-  return scope === entry.record.scope
+  if (entry.kind !== 'record') return entry;
+  const kind = recordKind(entry.record);
+  if (kind !== 'finding' && kind !== 'prior_insight') return entry;
+  const insight = entry.record as import('@astra-spec/sdk/reports').Insight;
+  const scope = displayScope(insight.scope, universeRef);
+  return scope === insight.scope
     ? entry
     : { ...entry, record: { ...entry.record, scope } };
 }
@@ -126,50 +114,64 @@ function withDetailInteraction(
 
 /**
  * The single MyST host adapter around astra-ui's positioning-agnostic preview.
- * It supplies verified assets, resolved citations, nested previews and portal
- * brand/scheme scope without duplicating any record-card implementation.
+ * It supplies verified assets, resolved citations and nested previews without
+ * duplicating any record-card implementation. The portal takes its tokens and
+ * colour scheme from the page root, like every astra-ui island.
  */
 export function AstraPreviewPopover({
   publication,
+  universeRef,
   entry,
   trigger,
   triggerClassName = 'astra-ref-trigger',
   openDetailsOnTrigger = true,
 }: AstraPreviewPopoverProps) {
-  const scheme = useAstraColorScheme();
   const details = useAstraPublicationDetails();
   const renderArtifact = React.useMemo(
     () => createAstraArtifactRenderer(publication),
     [publication],
   );
-  const renderRecordReference = React.useCallback<RecordPreviewReferenceRenderer>(
-    ({ target, trigger: relatedTrigger }) => (
-      <AstraPreviewPopover
-        publication={publication}
-        entry={{ kind: 'record', ...target }}
-        trigger={relatedTrigger}
-        triggerClassName=""
-        openDetailsOnTrigger={false}
-      />
-    ),
-    [publication],
-  );
+  const renderRecordReference =
+    React.useCallback<RecordPreviewReferenceRenderer>(
+      ({ target, trigger: relatedTrigger }) => (
+        <AstraPreviewPopover
+          publication={publication}
+          universeRef={target.universeRef}
+          entry={{
+            kind: 'record',
+            record: target.record,
+            analysis: target.analysis,
+          }}
+          trigger={relatedTrigger}
+          triggerClassName=""
+          openDetailsOnTrigger={false}
+        />
+      ),
+      [publication],
+    );
   const kind = entryKind(entry);
   // A value token previews the output record behind it, so that is what the
   // accessible name announces.
   const spokenKind = (kind === 'value' ? 'output' : kind).replace('_', ' ');
-  const previewEntry = entryForPreview(publication, entry);
+  const previewEntry = entryForPreview(entry, universeRef);
   const wrappedTrigger = triggerClassName ? (
     <span className={triggerClassName}>{trigger}</span>
   ) : (
     trigger
   );
-  const opensRecord = entry.kind !== 'analysis' && details
-    ? () => details.onOpenRecord(entry.record, entry.analysis)
-    : undefined;
-  const detailTrigger = openDetailsOnTrigger && opensRecord
-    ? withDetailInteraction(wrappedTrigger, opensRecord)
-    : wrappedTrigger;
+  const opensRecord =
+    entry.kind !== 'analysis' && details
+      ? () =>
+          details.onOpenRecord(
+            entry.record,
+            entry.analysis,
+            universeRef,
+          )
+      : undefined;
+  const detailTrigger =
+    openDetailsOnTrigger && opensRecord
+      ? withDetailInteraction(wrappedTrigger, opensRecord)
+      : wrappedTrigger;
 
   return (
     <PreviewPopover
@@ -177,12 +179,10 @@ export function AstraPreviewPopover({
       kind={kind}
       label={`${entryTitle(entry)} ${spokenKind} preview`}
       portalProps={{
-        className: 'lightcone-brand astra-isolate',
+        className: 'astra-isolate',
         'data-entry-kind': entry.kind,
         'data-value-product':
           entry.kind === 'value' && entry.product ? '' : undefined,
-        'data-lightcone-color-scheme': scheme,
-        'data-astra-color-scheme': scheme,
       }}
     >
       <LabelsProvider labels={PREVIEW_LABELS}>
@@ -190,6 +190,8 @@ export function AstraPreviewPopover({
           entry={previewEntry}
           document={publication.document}
           index={publication.index}
+          universeRef={universeRef}
+          statusReport={publication.status}
           renderArtifact={renderArtifact}
           renderCitation={(doi) => <AstraPreviewCite doi={doi} />}
           renderRecordReference={renderRecordReference}

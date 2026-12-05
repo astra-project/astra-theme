@@ -1,7 +1,6 @@
 import fetch from 'node-fetch';
-import { redirect } from '@remix-run/node';
+import { redirect } from 'react-router';
 import type { SiteManifest } from 'myst-config';
-import { slugToUrl } from 'myst-common';
 import {
   MYST_SPEC_VERSION,
   type PageLoader,
@@ -11,12 +10,23 @@ import {
   updateSiteManifestStaticLinksInplace,
 } from '@myst-theme/common';
 import { responseNoArticle, responseNoSite, getDomainFromRequest } from '@myst-theme/site';
+import { slugToUrl } from 'myst-common';
+import { normalizeBaseURL } from '@myst-theme/common';
 import { migrate } from 'myst-migrate';
 
 const CONTENT_CDN_PORT = process.env.CONTENT_CDN_PORT ?? '3100';
-const CONTENT_CDN = process.env.CONTENT_CDN ?? `http://localhost:${CONTENT_CDN_PORT}`;
+const CONTENT_CDN = normalizeBaseURL(
+  process.env.CONTENT_CDN ?? `http://localhost:${CONTENT_CDN_PORT}`,
+);
+const BASE_URL = `${normalizeBaseURL(process.env.BASE_URL ?? '')}/`;
 
-type LinkRewriteOptions = { rewriteStaticFolder?: boolean; internal?: boolean };
+interface LinkRewriteOptions {
+  rewriteStaticFolder?: boolean;
+}
+
+export function getCDNUrl(path: string): string {
+  return `${CONTENT_CDN}/${path}`;
+}
 
 export async function getConfig(opts?: LinkRewriteOptions): Promise<SiteManifest> {
   const url = `${CONTENT_CDN}/config.json`;
@@ -30,20 +40,24 @@ export async function getConfig(opts?: LinkRewriteOptions): Promise<SiteManifest
 
 function updateLink(
   url: string,
-  { rewriteStaticFolder = process.env.MODE === 'static', internal = false }: LinkRewriteOptions = {},
+  {
+    rewriteStaticFolder = !!import.meta.env.VITE_BUILD_HTML ||
+      process.env.MYST_HIDE_CDN !== undefined,
+  }: LinkRewriteOptions = {},
 ) {
   if (!url) return url;
   try {
     const parsed = new URL(url);
     if (parsed.protocol.startsWith('http')) return url;
-  } catch (error) {
+  } catch {
     // pass
   }
   if (rewriteStaticFolder) {
-    return `/myst_assets_folder${url}`;
+    return `${BASE_URL}_public${url}`;
   }
-  return `${(!internal && process.env.MYSTRA_CONTENT_URL) || CONTENT_CDN}${url}`;
+  return `${CONTENT_CDN}${url}`;
 }
+
 async function getStaticContent(project?: string, slug?: string): Promise<PageLoader | null> {
   if (!slug) return null;
   const projectSlug = project ? `${project}/` : '';
@@ -103,18 +117,18 @@ export async function getStaticFileUrl(pathname: string): Promise<string | null>
   const url = `${CONTENT_CDN}${pathname}`;
   const response = await fetch(url, { method: 'HEAD' }).catch(() => null);
   if (!response || !response.ok) return null;
-  return `${process.env.MYSTRA_CONTENT_URL || CONTENT_CDN}${pathname}`;
+  return url;
 }
 
 export async function getObjectsInv(): Promise<ArrayBuffer | null> {
-  const url = `${CONTENT_CDN}/objects.inv`;
+  const url = getCDNUrl('objects.inv');
   const response = await fetch(url).catch(() => null);
   if (!response || response.status === 404) return null;
   return response.arrayBuffer();
 }
 
 export async function getMystXrefJson(): Promise<Record<string, any> | null> {
-  const url = `${CONTENT_CDN}/myst.xref.json`;
+  const url = getCDNUrl('myst.xref.json');
   const response = await fetch(url).catch(() => null);
   if (!response || response.status === 404) return null;
   const xrefs = await response.json();
@@ -125,7 +139,7 @@ export async function getMystXrefJson(): Promise<Record<string, any> | null> {
 }
 
 export async function getMystSearchJson(): Promise<Record<string, any> | null> {
-  const url = `${CONTENT_CDN}/myst.search.json`;
+  const url = getCDNUrl('myst.search.json');
   const response = await fetch(url).catch(() => null);
   if (!response || response.status === 404) return null;
   return await response.json();
@@ -136,7 +150,7 @@ export async function getFavicon(): Promise<{
   buffer: ArrayBuffer;
 } | null> {
   // We are always fetching this at run time, so we don't want the rewritten links
-  const config = await getConfig({ rewriteStaticFolder: false, internal: true });
+  const config = await getConfig({ rewriteStaticFolder: false });
   const url = config.options?.favicon || 'https://mystmd.org/favicon.ico';
   const response = await fetch(url).catch(() => null);
   if (!response || response.status === 404) return null;
@@ -148,7 +162,7 @@ export async function getFavicon(): Promise<{
 
 export async function getCustomStyleSheet(): Promise<string | undefined> {
   // We are always fetching this at run time, so we don't want the rewritten links
-  const config = await getConfig({ rewriteStaticFolder: false, internal: true });
+  const config = await getConfig({ rewriteStaticFolder: false });
   const url = config.options?.style;
   if (!url) {
     return;

@@ -84,6 +84,8 @@ describe('buildDoiCiteIndex / normalizeDoi', () => {
     // Tolerant of URL / doi:-prefixed / case-varying store strings.
     expect(normalizeDoi(`https://doi.org/${DOI}`)).toBe(normalizeDoi(DOI));
     expect(normalizeDoi(`doi: ${DOI.toUpperCase()}`)).toBe(normalizeDoi(DOI));
+    expect(normalizeDoi(`doi: https://doi.org/${DOI}`)).toBe(normalizeDoi(DOI));
+    expect(normalizeDoi(`https://doi.org/ ${DOI} `)).toBe(normalizeDoi(DOI));
   });
 
   it('falls back to the cite node identifier when the cite table lacks a doi', () => {
@@ -165,7 +167,8 @@ describe('AstraPreviewCite', () => {
     expect(nested).toHaveClass('exclude-from-outline', 'astra-citation-preview');
     const portal = nested.closest('[data-slot="preview-popover-portal"]');
     expect(portal).toHaveClass('astra-citation-preview-portal');
-    expect(portal).toHaveAttribute('data-astra-color-scheme', 'light');
+    expect(portal).toHaveClass('astra-ui');
+    expect(portal).not.toHaveAttribute('data-astra-color-scheme');
     const document = nested.querySelector('.hover-document');
     expect(document).toHaveClass(
       'article',
@@ -244,7 +247,7 @@ describe('citation resolution in insight surfaces', () => {
       astra: {
         kind: 'prior_insight',
         id: 'kids_s8_low',
-        canonicalPath: 'prior_insights.kids_s8_low',
+        ref: 'prior_insights.kids_s8_low',
       },
     },
     children: [
@@ -259,7 +262,7 @@ describe('citation resolution in insight surfaces', () => {
       astra: {
         kind: 'prior_insight',
         id: 'kids_s8_low',
-        canonicalPath: 'prior_insights.kids_s8_low',
+        ref: 'prior_insights.kids_s8_low',
       },
     },
     children: [

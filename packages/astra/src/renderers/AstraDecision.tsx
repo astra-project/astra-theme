@@ -1,7 +1,11 @@
 import * as React from 'react';
-import type { ResolvedAnalysisNode, ResolvedInsight } from '@astra-spec/sdk';
+import {
+  getSelectedOption,
+  type Analysis,
+  type Insight,
+} from '@astra-spec/sdk/reports';
 import { primaryLiteratureEvidence } from '@astra-spec/ui/model';
-import { decisionInsights } from '@astra-spec/ui/model';
+import { decisionInsights, recordId } from '@astra-spec/ui/model';
 import { InlineReference, Prose } from '@astra-spec/ui/primitives';
 import type { GenericNode } from 'myst-common';
 
@@ -31,20 +35,27 @@ function EvidenceItem({
   insight,
   analysis,
   publication,
+  universe,
 }: {
-  insight: ResolvedInsight;
-  analysis: ResolvedAnalysisNode;
+  insight: Insight;
+  analysis: Analysis;
   publication: AstraPublication;
+  universe: string | undefined;
 }) {
   const source = primaryLiteratureEvidence(insight);
-  const name = insight.label ?? claimExcerpt(insight.claim) ?? insight.id;
+  const name =
+    insight.label ?? claimExcerpt(insight.claim) ?? recordId(insight);
   return (
     <li className="astra-evidence__item">
       <AstraPreviewPopover
         publication={publication}
+        universeRef={universe}
         entry={{ kind: 'record', record: insight, analysis }}
         trigger={
-          <InlineReference kind="prior_insight" className="astra-evidence__title">
+          <InlineReference
+            kind="prior_insight"
+            className="astra-evidence__title"
+          >
             <span className="astra-evidence__name">{name}</span>
             <span className="astra-evidence__tag">prior insight</span>
           </InlineReference>
@@ -75,23 +86,37 @@ export const AstraDecision: React.FC<{ node: GenericNode }> = ({ node }) => {
     ]),
   ).join(' ');
 
-  if (!located) return <NeutralNode node={node} recognitionClass="astra-decision" />;
+  if (!located)
+    return <NeutralNode node={node} recognitionClass="astra-decision" />;
 
-  const { publication, record } = located;
-  const evidence = decisionInsights(publication.index, record);
+  const { publication, universe, record } = located;
+  const evidence = decisionInsights(publication.index, record, universe);
   const views: DecisionView[] = evidence.length
     ? ['rationale', 'options', 'evidence']
     : ['rationale', 'options'];
-  const selectedLabel = record.selectedOptionId
-    ? record.options.find((option) => option.id === record.selectedOptionId)?.label ??
-      record.selectedOptionId
-    : '—';
+  const selected = universe
+    ? getSelectedOption(publication.index, universe, record.ref)
+    : undefined;
+  const selectedLabel = selected?.label ?? selected?.id ?? '—';
 
   return (
-    <details className={rootClass} data-kind="decision" id={nodeHtmlId(node)} open>
-      <summary className="astra-decision__head">{kindLabel('decision')}</summary>
-      {record.label ? <div className="astra-decision__title">{record.label}</div> : null}
-      <div className="astra-decision__toggle" role="group" aria-label="Decision view">
+    <details
+      className={rootClass}
+      data-kind="decision"
+      id={nodeHtmlId(node)}
+      open
+    >
+      <summary className="astra-decision__head">
+        {kindLabel('decision')}
+      </summary>
+      {record.label ? (
+        <div className="astra-decision__title">{record.label}</div>
+      ) : null}
+      <div
+        className="astra-decision__toggle"
+        role="group"
+        aria-label="Decision view"
+      >
         {views.map((nextView) => (
           <button
             key={nextView}
@@ -115,16 +140,35 @@ export const AstraDecision: React.FC<{ node: GenericNode }> = ({ node }) => {
       {view === 'options' ? (
         <ul className="astra-options">
           {record.options.map((option) => {
-            const selected = option.id === record.selectedOptionId;
+            const isSelected = option.id === selected?.id;
+            // An option the author excluded is struck through with its
+            // reason; other alternatives to the selection are only dimmed.
+            const state = isSelected
+              ? 'selected'
+              : option.excluded
+                ? 'excluded'
+                : selected
+                  ? 'alternative'
+                  : undefined;
             return (
               <li
                 key={option.id}
-                className={`astra-option ${
-                  selected ? 'astra-option--selected' : 'astra-option--excluded'
-                }`}
-                aria-current={selected ? 'true' : undefined}
+                className={[
+                  'astra-option',
+                  state ? `astra-option--${state}` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                aria-current={isSelected ? 'true' : undefined}
               >
-                <span className="astra-option__label">{option.label}</span>
+                <span className="astra-option__label">
+                  {option.label ?? option.id}
+                </span>
+                {option.excluded ? (
+                  <div className="astra-option__reason">
+                    <Prose text={option.excluded} />
+                  </div>
+                ) : null}
               </li>
             );
           })}
@@ -133,22 +177,23 @@ export const AstraDecision: React.FC<{ node: GenericNode }> = ({ node }) => {
       {view === 'evidence' ? (
         <ul className="astra-evidence">
           {evidence.map((insight) => {
-            const analysis = publication.index.analysisByRecordPath.get(
-              insight.canonicalPath,
-            );
+            const analysis = publication.index.elementByRef.get(
+              insight.ref,
+            )?.analysis;
             return analysis ? (
               <EvidenceItem
-                key={insight.canonicalPath}
+                key={insight.ref}
                 insight={insight}
                 analysis={analysis}
                 publication={publication}
+                universe={universe}
               />
             ) : null;
           })}
         </ul>
       ) : null}
       <div className="astra-decision__meta">
-        default: {selectedLabel} · {record.options.length} option
+        selected: {selectedLabel} · {record.options.length} option
         {record.options.length === 1 ? '' : 's'}
       </div>
     </details>

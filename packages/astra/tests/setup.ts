@@ -1,4 +1,9 @@
-import '@testing-library/jest-dom/vitest';
+// Register jest-dom on this package's own vitest. Its `/vitest` entry would
+// resolve vitest as a peer, which in this workspace can be upstream's copy.
+import * as matchers from '@testing-library/jest-dom/matchers';
+import { expect } from 'vitest';
+
+expect.extend(matchers);
 
 // jsdom exposes <dialog> but not its modal lifecycle. Keep the shim narrowly
 // faithful to the pieces astra-ui uses so detail handoff tests exercise the

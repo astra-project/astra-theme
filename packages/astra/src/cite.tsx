@@ -17,19 +17,25 @@
  * node is missing we fall back to a plain doi.org link. Never throws.
  */
 import * as React from 'react';
-import { normalizeDoi as normalizeSdkDoi } from '@astra-spec/sdk';
 import { doiHref } from '@astra-spec/ui/model';
 import { PreviewPopover } from '@astra-spec/ui/primitives';
 import type { GenericNode, References } from 'myst-common';
 import { useReferences, useSiteManifest } from '@myst-theme/providers';
 import { MyST } from 'myst-to-react';
 
-import { useAstraColorScheme } from './themeScope';
 
-/** Normalize a raw DOI (tolerates full URLs and `doi:` prefixes) to a key. */
+/**
+ * Normalize a raw DOI to a key. Tolerates a `doi:` label, a doi.org URL, or
+ * both, in that order (`doi: https://doi.org/10.1/x`).
+ */
 export function normalizeDoi(raw: string | undefined): string | undefined {
-  if (!raw) return undefined;
-  return normalizeSdkDoi(raw) || undefined;
+  const doi = raw
+    ?.trim()
+    .replace(/^doi:\s*/i, '')
+    .replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '')
+    .trim()
+    .toLowerCase();
+  return doi || undefined;
 }
 
 export { doiHref };
@@ -176,7 +182,6 @@ export const AstraPreviewCite: React.FC<AstraPreviewCiteProps> = ({
   parenthetical,
 }) => {
   const references = useReferences();
-  const scheme = useAstraColorScheme();
   const citeNode = useCiteNodeForDoi(
     doi,
     parenthetical ? 'parenthetical' : 'narrative',
@@ -223,11 +228,7 @@ export const AstraPreviewCite: React.FC<AstraPreviewCiteProps> = ({
           kind="paper"
           openDelay={300}
           className="exclude-from-outline astra-citation-preview"
-          portalProps={{
-            className: 'astra-citation-preview-portal',
-            'data-lightcone-color-scheme': scheme,
-            'data-astra-color-scheme': scheme,
-          }}
+          portalProps={{ className: 'astra-citation-preview-portal' }}
         >
           <div
             className="hover-document article w-[500px] sm:max-w-[500px] p-3"

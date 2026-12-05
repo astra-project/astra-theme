@@ -1,13 +1,13 @@
 name: Preview
 
-# Renders the DESI demo paper with this pull request's astra-theme through astra-ui's
-# reusable preview workflow and posts the Vercel URL as a sticky comment. The
-# build, deploy and screenshot steps live in LightconeResearch/astra-ui
-# (packages/preview); this file only supplies the ref to substitute.
+# Renders the DESI demo paper with this pull request's theme, deploys the static
+# export to Vercel and posts the URL as a sticky comment. The build and the
+# screenshots live in packages/astra-preview, whose refs.json pins the paper.
 #
 # Deploying needs the VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID secrets;
-# without them (and for pull requests from forks) the site is uploaded as a
-# workflow artifact instead.
+# without them (and for pull requests from forks, which never see secrets) the
+# site is uploaded as a workflow artifact instead. The screenshots are always
+# an artifact.
 
 on:
   pull_request:
@@ -17,13 +17,110 @@ permissions:
   contents: read
   pull-requests: write
 
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   preview:
-    uses: LightconeResearch/astra-ui/.github/workflows/preview.yml@6248ae0bf1ca7b4ee45de52f0b9839c0e0d1d4e6
-    with:
-      ui: 6248ae0bf1ca7b4ee45de52f0b9839c0e0d1d4e6
-      theme: ${{ github.event.pull_request.head.sha }}
-    secrets:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    runs-on: ubuntu-latest
+    env:
+      HAS_VERCEL: ${{ secrets.VERCEL_TOKEN != '' && secrets.VERCEL_ORG_ID != '' && secrets.VERCEL_PROJECT_ID != '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The commit the comment names, not its merge into the base branch.
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Cache bun's package downloads
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: preview-bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
+      - run: bun install --frozen-lockfile
+
+      - name: Build the paper with this theme
+        run: node packages/astra-preview/build.mjs
+
+      # From the package, so the browser matches the playwright it installs.
+      - name: Install Chromium
+        working-directory: packages/astra-preview
+        run: bunx playwright install --with-deps chromium
+
+      - name: Test the rendering checks
+        run: node --test packages/astra-preview/check-rendering.test.mjs
+
+      - name: Screenshot the paper
+        run: node packages/astra-preview/screenshot.mjs
+
+      # The summary is written through a delimited block here, and only ever
+      # read back through `env:` below, never interpolated into a script.
+      - name: Read the build manifest
+        id: manifest
+        run: |
+          delimiter="summary-$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+          {
+            echo "summary<<$delimiter"
+            jq -r .summary packages/astra-preview/dist/_preview.json
+            echo "$delimiter"
+          } >> "$GITHUB_OUTPUT"
+          du -sh packages/astra-preview/dist
+
+      - name: Deploy to Vercel
+        if: env.HAS_VERCEL == 'true'
+        id: deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SUMMARY: ${{ steps.manifest.outputs.summary }}
+        run: |
+          set -euo pipefail
+          url=$(npx --yes vercel@59.11.7 deploy packages/astra-preview/dist --yes --archive=tgz \
+                --token "$VERCEL_TOKEN" --meta "repo=$GITHUB_REPOSITORY" --meta "sha=$HEAD_SHA" \
+                --meta "pr=$PR_NUMBER")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Preview"
+            echo
+            echo "$url"
+            echo
+            echo "$SUMMARY"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment on the pull request
+        if: env.HAS_VERCEL == 'true'
+        uses: marocchino/sticky-pull-request-comment@v3
+        with:
+          header: preview
+          message: |
+            **Preview:** [Paper](${{ steps.deploy.outputs.url }})
+
+            <sub>${{ github.event.pull_request.head.sha }} · ${{ steps.manifest.outputs.summary }}</sub>
+
+      - name: Upload the static site
+        if: env.HAS_VERCEL != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: preview-site
+          path: packages/astra-preview/dist
+          retention-days: 7
+
+      - name: Keep the screenshots as an artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: preview-screenshots
+          path: packages/astra-preview/screenshots
+          retention-days: 7

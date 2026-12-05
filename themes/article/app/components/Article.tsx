@@ -2,6 +2,7 @@ import { type PageLoader } from '@myst-theme/common';
 import {
   Bibliography,
   DocumentOutline,
+  SupportingDocuments,
   FrontmatterParts,
   BackmatterParts,
   extractKnownParts,
@@ -27,8 +28,7 @@ import type { GenericParent } from 'myst-common';
 import { copyNode } from 'myst-common';
 import { SourceFileKind } from 'myst-spec-ext';
 import { MyST } from 'myst-to-react';
-import { AstraPublicationProvider } from '@astra-spec/theme-astra';
-import { SupportingDocuments } from './SupportingDocuments';
+import { AstraInventoryLink } from '@astra-spec/theme-astra';
 
 const TOP_OFFSET = 24;
 
@@ -58,7 +58,7 @@ export function Article({
 
   const { thebe } = manifest as any;
   const { location } = article;
-  const content = (
+  return (
     <ArticleProvider
       kind={article.kind}
       references={{ ...article.references, article: article.mdast }}
@@ -87,6 +87,7 @@ export function Article({
                 title="In this article"
               >
                 <SupportingDocuments />
+                <AstraInventoryLink />
               </DocumentOutline>
             </div>
           )}
@@ -105,10 +106,5 @@ export function Article({
         </ExecuteScopeProvider>
       </BusyScopeProvider>
     </ArticleProvider>
-  );
-  return (
-    <AstraPublicationProvider mdast={article.mdast} references={article.references}>
-      {content}
-    </AstraPublicationProvider>
   );
 }

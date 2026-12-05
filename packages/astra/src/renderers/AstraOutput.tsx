@@ -2,15 +2,21 @@ import { useBaseurl } from '@myst-theme/providers';
 import { previewHref } from '../viewerTransport';
 import { InlineReference } from '@astra-spec/ui/primitives';
 import * as React from 'react';
-import type {
-  ResolvedAnalysisNode,
-  ResolvedDecision,
-  ResolvedOutput,
-} from '@astra-spec/sdk';
 import {
-  linkedRecord,
-  selectedOptionLabel,
-  type LinkedRecord,
+  getSelectedOption,
+  walkResultDependencies,
+  type Analysis,
+  type Decision,
+  type Input,
+  type Option,
+  type Output,
+  type ResolvedAnalysisIndex,
+} from '@astra-spec/sdk/reports';
+import {
+  locateRecord,
+  outputRelations,
+  outputResult,
+  recordId,
 } from '@astra-spec/ui/model';
 import { Prose } from '@astra-spec/ui/primitives';
 import type { GenericNode } from 'myst-common';
@@ -80,103 +86,96 @@ function MetricStat({ metric }: { metric: MetricView }) {
       {metric.uncertainty ? (
         <span className="astra-metric__uncertainty">{metric.uncertainty}</span>
       ) : null}
-      {metric.unit ? <span className="astra-metric__unit">{metric.unit}</span> : null}
-      {metric.label ? <span className="astra-metric__label">{metric.label}</span> : null}
+      {metric.unit ? (
+        <span className="astra-metric__unit">{metric.unit}</span>
+      ) : null}
+      {metric.label ? (
+        <span className="astra-metric__label">{metric.label}</span>
+      ) : null}
     </div>
   );
 }
 
 interface ProvenanceDecision {
-  decision: ResolvedDecision;
-  analysis: ResolvedAnalysisNode;
+  decision: Decision;
+  analysis: Analysis;
+  universe?: string;
+  option?: Option;
+  /** The declaring analysis's key ("root" for the root), when not this page's. */
   via?: string;
 }
-
-function provenanceDecisions(
-  publication: AstraPublication,
-  links: LinkedRecord[],
-): ProvenanceDecision[] {
-  const seen = new Set<string>();
-  const decisions: ProvenanceDecision[] = [];
-  for (const link of links) {
-    if (seen.has(link.canonicalPath)) continue;
-    seen.add(link.canonicalPath);
-    if (link.record?.kind !== 'decision' || !link.analysis) continue;
-    const isCurrent =
-      link.analysis.canonicalPath === publication.activeAnalysis.canonicalPath;
-    const via = isCurrent
-      ? undefined
-      : link.analysis.canonicalPath === '$'
-        ? 'root'
-        : link.analysis.canonicalPath;
-    decisions.push({
-      decision: link.record,
-      analysis: link.analysis,
-      via,
-    });
-  }
-  return decisions;
+interface SourceInput {
+  input: Input;
+  /** The input's id, or its full ref when two sources share that id. */
+  name: string;
 }
-
 interface TracedProvenance {
-  decisions: LinkedRecord[];
-  inputs: LinkedRecord[];
+  decisions: ProvenanceDecision[];
+  inputs: SourceInput[];
 }
 
-/** Preserve the released decision anchor for direct and inherited records. */
-function decisionHref(item: ProvenanceDecision): string {
-  const anchor = `#decision-${item.decision.id}`;
-  if (!item.via) return anchor;
-  return item.via === 'root'
-    ? `/${anchor}`
-    : `/${item.via.split('.').join('/')}${anchor}`;
+/** Terminal inputs the output's result reads, each once, in depth-first order. */
+function sourceInputs(
+  index: ResolvedAnalysisIndex,
+  output: Output,
+  universe: string | undefined,
+): Input[] {
+  const seed = outputResult(index, output, universe);
+  // An unplanned output keeps its authored input references.
+  const refs = seed
+    ? [seed, ...walkResultDependencies(index, seed.id)].flatMap((result) =>
+        result.inputs.flatMap((source) => source.input ?? []),
+      )
+    : (output.inputs ?? []).map((reference) => reference.target);
+  const inputs = new Map<string, Input>();
+  for (const ref of refs) {
+    const located = locateRecord(index, ref);
+    if (located?.kind === 'input') inputs.set(located.record.ref, located.record);
+  }
+  return [...inputs.values()];
 }
 
 /**
- * Trace provenance in authored, depth-first order. This matches the released
- * transport's flattened provenance while deriving it from canonical records.
+ * The output's decisions as astra-ui groups them for its previews and dialogs,
+ * with the option each selects and the analysis an inherited one comes from.
  */
 function traceOutputProvenance(
-  publication: AstraPublication,
-  output: ResolvedOutput,
+  index: ResolvedAnalysisIndex,
+  activeAnalysis: Analysis,
+  output: Output,
+  universe: string | undefined,
 ): TracedProvenance {
-  const decisions = new Map<string, LinkedRecord>();
-  const roots = new Map<string, LinkedRecord>();
-  const seenOutputs = new Set<string>();
-  const seenDependencies = new Set<string>();
-
-  const visitDependency = (path: string): void => {
-    if (seenDependencies.has(path)) return;
-    seenDependencies.add(path);
-    const link = linkedRecord(publication.index, path);
-    const record = link.record;
-    if (!record) {
-      roots.set(path, link);
-    } else if (record.kind === 'input') {
-      if (record.resolvedFrom) visitDependency(record.resolvedFrom);
-      else roots.set(record.canonicalPath, link);
-    } else if (record.kind === 'output') {
-      visitOutput(record);
-    }
-  };
-
-  const visitOutput = (candidate: ResolvedOutput): void => {
-    if (seenOutputs.has(candidate.canonicalPath)) return;
-    seenOutputs.add(candidate.canonicalPath);
-    for (const path of candidate.provenance.decisionPaths) {
-      if (!decisions.has(path)) {
-        decisions.set(path, linkedRecord(publication.index, path));
-      }
-    }
-    for (const path of candidate.provenance.inputPaths) {
-      visitDependency(path);
-    }
-  };
-
-  visitOutput(output);
+  const decisions = outputRelations(index, output, universe).decisions.flatMap(
+    (link): ProvenanceDecision[] => {
+      const located = locateRecord(index, link.ref);
+      if (located?.kind !== 'decision') return [];
+      const option = link.universeRef
+        ? getSelectedOption(index, link.universeRef, link.ref)
+        : undefined;
+      const { key } = located.analysis;
+      return [
+        {
+          decision: located.record,
+          analysis: located.analysis,
+          universe: link.universeRef,
+          option,
+          via: key === activeAnalysis.key ? undefined : key || 'root',
+        },
+      ];
+    },
+  );
+  const inputs = sourceInputs(index, output, universe);
+  const idCounts = new Map<string, number>();
+  for (const input of inputs) {
+    const id = recordId(input);
+    idCounts.set(id, (idCounts.get(id) ?? 0) + 1);
+  }
   return {
-    decisions: [...decisions.values()],
-    inputs: [...roots.values()],
+    decisions,
+    inputs: inputs.map((input) => {
+      const id = recordId(input);
+      return { input, name: idCounts.get(id)! > 1 ? input.ref : id };
+    }),
   };
 }
 
@@ -188,22 +187,28 @@ function ProvenanceDecisionRef({
   publication: AstraPublication;
 }) {
   const baseurl = useBaseurl();
-  const trigger = (
+  const label = item.decision.label ?? recordId(item.decision);
+  // A decision declared by this page's analysis links to its anchor here. An
+  // inherited one lives on a page whose route the publication does not carry,
+  // so it opens in the record dialog instead of a guessed URL.
+  const trigger = item.via ? (
+    <InlineReference kind="decision" className="astra-ref astra-ref--decision">
+      {label}
+    </InlineReference>
+  ) : (
     <InlineReference kind="decision" asChild>
       <a
         className="astra-ref astra-ref--decision"
-        href={previewHref(decisionHref(item), baseurl)}
+        href={previewHref(`#decision-${recordId(item.decision)}`, baseurl)}
       >
-        {item.decision.label ?? item.decision.id}
+        {label}
       </a>
     </InlineReference>
   );
-  // Released inherited decisions were navigable but not joined to the local
-  // preview store. Preserve that behavior and its natural row geometry.
-  if (item.via) return trigger;
   return (
     <AstraPreviewPopover
       publication={publication}
+      universeRef={item.universe}
       entry={{ kind: 'record', record: item.decision, analysis: item.analysis }}
       trigger={trigger}
     />
@@ -213,13 +218,18 @@ function ProvenanceDecisionRef({
 function ProvenanceDrawer({
   output,
   publication,
+  universe,
 }: {
-  output: ResolvedOutput;
+  output: Output;
   publication: AstraPublication;
+  universe: string | undefined;
 }) {
-  const traced = traceOutputProvenance(publication, output);
-  const decisions = provenanceDecisions(publication, traced.decisions);
-  const inputs = traced.inputs;
+  const { index, activeAnalysis } = publication;
+  // The SDK trace keeps every dependency route, so compute it once per output.
+  const { decisions, inputs } = React.useMemo(
+    () => traceOutputProvenance(index, activeAnalysis, output, universe),
+    [index, activeAnalysis, output, universe],
+  );
   if (!decisions.length && !inputs.length) return null;
 
   return (
@@ -227,15 +237,22 @@ function ProvenanceDrawer({
       <summary>Provenance</summary>
       {decisions.length ? (
         <>
-          <div className="astra-card__section">Decisions ({decisions.length})</div>
+          <div className="astra-card__section">
+            Decisions ({decisions.length})
+          </div>
           <ul className="astra-output__prov-decisions">
             {decisions.map((item) => (
-              <li key={item.decision.canonicalPath} className="astra-output__prov-row">
+              <li
+                key={JSON.stringify([item.decision.ref, item.universe])}
+                className="astra-output__prov-row"
+              >
                 <ProvenanceDecisionRef item={item} publication={publication} />
-                {item.via ? <span className="astra-prov-via">via {item.via}</span> : null}
-                {item.decision.selectedOptionId ? (
+                {item.via ? (
+                  <span className="astra-prov-via">via {item.via}</span>
+                ) : null}
+                {item.option ? (
                   <span className="astra-prov-selection">
-                    {selectedOptionLabel(item.decision)}
+                    {item.option.label ?? item.option.id}
                   </span>
                 ) : null}
               </li>
@@ -245,15 +262,17 @@ function ProvenanceDrawer({
       ) : null}
       {inputs.length ? (
         <>
-          <div className="astra-card__section">Source data ({inputs.length})</div>
+          <div className="astra-card__section">
+            Source data ({inputs.length})
+          </div>
           <div className="astra-output__prov-row">
-            {inputs.map((input) => (
+            {inputs.map(({ input, name }) => (
               <code
-                key={input.canonicalPath}
+                key={input.ref}
                 className="astra-flow__node"
-                title={input.record?.label ?? input.record?.id ?? input.canonicalPath}
+                title={input.label ?? input.ref}
               >
-                {input.record?.id ?? input.canonicalPath}
+                {name}
               </code>
             ))}
           </div>
@@ -263,7 +282,7 @@ function ProvenanceDrawer({
   );
 }
 
-function OutputCaption({ output }: { output: ResolvedOutput }) {
+function OutputCaption({ output }: { output: Output }) {
   const text = output.description ?? output.label;
   return text ? (
     <div className="astra-output__caption">
@@ -297,16 +316,18 @@ export function AstraOutput({ node }: AstraOutputProps): React.ReactElement {
     return <NeutralNode node={node} recognitionClass="astra-output" />;
   }
 
-  const { publication, record: output } = located;
+  const { publication, universe, record: output } = located;
   const hasStockChildren = Boolean(node.children?.length);
-  const actualSubtype = subtype === 'unknown' && output.type === 'metric'
-    ? 'metric'
-    : subtype;
-  const metric = actualSubtype === 'metric' ? metricFromChildren(node) : undefined;
+  const actualSubtype =
+    subtype === 'unknown' && output.type === 'metric' ? 'metric' : subtype;
+  const metric =
+    actualSubtype === 'metric' ? metricFromChildren(node) : undefined;
 
   let body: React.ReactNode = hasStockChildren ? stockChildren : null;
-  if (actualSubtype === 'metric' && metric) body = <MetricStat metric={metric} />;
-  if (!body && actualSubtype === 'metric') body = <OutputCaption output={output} />;
+  if (actualSubtype === 'metric' && metric)
+    body = <MetricStat metric={metric} />;
+  if (!body && actualSubtype === 'metric')
+    body = <OutputCaption output={output} />;
 
   return (
     <div className={className} id={identifier}>
@@ -314,7 +335,11 @@ export function AstraOutput({ node }: AstraOutputProps): React.ReactElement {
       {actualSubtype !== 'metric' && !hasStockChildren ? (
         <OutputCaption output={output} />
       ) : null}
-      <ProvenanceDrawer output={output} publication={publication} />
+      <ProvenanceDrawer
+        output={output}
+        publication={publication}
+        universe={universe}
+      />
     </div>
   );
 }
