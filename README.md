@@ -14,13 +14,12 @@ Content that does not use ASTRA renders exactly as in the stock MyST themes.
 
 Pair the theme with the [MySTRA](https://github.com/astra-project/MySTRA)
 plugin, and point `site.template` in `myst.yml` at the theme's zip in a
-[release](https://github.com/astra-project/astra-theme/releases), replacing
-`vX.Y.Z` with the release's tag:
+[release](https://github.com/astra-project/astra-theme/releases):
 
 ```yaml
 site:
-  template: https://github.com/astra-project/astra-theme/releases/download/vX.Y.Z/astra-article-theme.zip
-  # or .../releases/download/vX.Y.Z/astra-book-theme.zip
+  template: https://github.com/astra-project/astra-theme/releases/download/v0.1.0/astra-article-theme.zip
+  # or .../releases/download/v0.1.0/astra-book-theme.zip
 ```
 
 The site then builds with that version until you change the tag. MyST
