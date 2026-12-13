@@ -13,32 +13,32 @@ Content that does not use ASTRA renders exactly as in the stock MyST themes.
 ## Usage
 
 Pair the theme with the [MySTRA](https://github.com/astra-project/MySTRA)
-plugin, and point `site.template` in `myst.yml` at the theme's zip in the
-latest [release](https://github.com/astra-project/astra-theme/releases):
+plugin, and point `site.template` in `myst.yml` at the theme's zip in a
+[release](https://github.com/astra-project/astra-theme/releases):
+
+```yaml
+site:
+  template: https://github.com/astra-project/astra-theme/releases/download/v0.1.0/astra-article-theme.zip
+  # or .../releases/download/v0.1.0/astra-book-theme.zip
+```
+
+The site then builds with that version until you change the tag. MyST
+downloads each URL once into `_build/templates/`, so a new tag is fetched on
+the next build.
+
+The themes need a mystmd recent enough for myst-theme 2 (tested with 1.15).
+
+### Following the latest release
+
+To take whichever release is newest instead, use the `latest` URL:
 
 ```yaml
 site:
   template: https://github.com/astra-project/astra-theme/releases/latest/download/astra-article-theme.zip
-  # or .../releases/latest/download/astra-book-theme.zip
 ```
 
-MyST downloads each URL once into `_build/templates/`: run
-`myst clean --templates` to pick up a newer release.
-
-The themes need a mystmd recent enough for myst-theme 2 (tested with 1.15).
-
-### Building with one release
-
-For a reproducible build, use a release's own zip, replacing `latest/download`
-with `download/vX.Y.Z`, its tag:
-
-```yaml
-site:
-  template: https://github.com/astra-project/astra-theme/releases/download/vX.Y.Z/astra-article-theme.zip
-```
-
-The site then builds with that version until you change the tag, and a new tag
-is fetched on the next build.
+MyST still downloads it only once: run `myst clean --templates` to pick up a
+newer release.
 
 ### Releases up to `v0.0.16`
 
