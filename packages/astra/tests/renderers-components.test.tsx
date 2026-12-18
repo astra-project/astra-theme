@@ -571,6 +571,49 @@ describe('canonical SDK-backed ASTRA renderers', () => {
     expect(portal).not.toHaveAttribute('data-astra-color-scheme');
   });
 
+  it('previews and opens the decision of an option reference', async () => {
+    const option = (ref: string | undefined): GenericNode => ({
+      type: 'span',
+      class: 'astra-ref astra-ref--option',
+      data: { astra: { kind: 'option', id: 'jackknife', ref } },
+      children: [
+        { type: 'text', key: 'option-text', value: 'a jackknife estimate' },
+      ],
+    });
+    const { container, unmount } = renderWithProviders(
+      <AstraInlineRef node={option('decisions.cov_source')} />,
+      makePublication(),
+    );
+    expect(container).toHaveTextContent('a jackknife estimate');
+    // The token keeps the colour of an option.
+    expect(container.querySelector('.astra-ref--option')).toBeTruthy();
+    const trigger = container.querySelector('.astra-ref-trigger');
+    expect(trigger).toHaveAttribute('role', 'button');
+
+    fireEvent.focus(trigger!);
+    const preview = await screen.findByRole('dialog', {
+      name: /Covariance source decision preview/i,
+    });
+    expect(preview.querySelector('[data-slot="record-preview"]')).toBeTruthy();
+
+    fireEvent.keyDown(trigger!, { key: 'Enter' });
+    expect(
+      await screen.findByRole('dialog', { name: 'Covariance source' }),
+    ).toBeVisible();
+    unmount();
+
+    // An option whose decision the publication does not hold stays a token.
+    for (const ref of ['decisions.unknown', 'outputs.shear_plot', undefined]) {
+      const orphan = renderWithProviders(
+        <AstraInlineRef node={option(ref)} />,
+        makePublication(),
+      );
+      expect(orphan.container).toHaveTextContent('a jackknife estimate');
+      expect(orphan.container.querySelector('.astra-ref-trigger')).toBeNull();
+      orphan.unmount();
+    }
+  });
+
   it('retains the released prior-insight preview label', async () => {
     const node: GenericNode = {
       type: 'span',

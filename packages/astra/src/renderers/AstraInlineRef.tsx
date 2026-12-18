@@ -102,14 +102,17 @@ export const AstraInlineRef: React.FC<{ node: GenericNode }> = ({ node }) => {
     );
   }
 
-  if (!PREVIEWABLE_RECORD_KINDS.has(kind as RecordKind)) {
+  // An option is read in its decision. MySTRA gives that decision as the ref
+  // of an option token, so the token previews and opens the decision.
+  const recordKind = kind === 'option' ? 'decision' : kind;
+  if (!PREVIEWABLE_RECORD_KINDS.has(recordKind as RecordKind)) {
     return token;
   }
   const ref = stringMetadata(metadata, 'ref');
   const located = ref
     ? locateRecord(publication.index, ref)
     : undefined;
-  if (!located || located.kind !== kind) return token;
+  if (!located || located.kind !== recordKind) return token;
   const { record, analysis } = located;
   const source =
     located.kind === 'prior_insight'
