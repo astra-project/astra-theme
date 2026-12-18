@@ -9,6 +9,7 @@ import { AstraDataSources } from '../src/renderers/AstraDataSources';
 import { AstraDecision } from '../src/renderers/AstraDecision';
 import { AstraFinding } from '../src/renderers/AstraFinding';
 import { AstraInlineRef } from '../src/renderers/AstraInlineRef';
+import { AstraLink, withoutTokens } from '../src/renderers/AstraLink';
 import { AstraOutput } from '../src/renderers/AstraOutput';
 import { AstraPriorInsight } from '../src/renderers/AstraPriorInsight';
 import { AstraSubanalysis } from '../src/renderers/AstraSubanalysis';
@@ -93,6 +94,100 @@ describe('ASTRA renderer dispatch', () => {
         AstraValue,
       );
     }
+  });
+
+  it('hands a link that holds a token to AstraLink, at any depth and in each class form', () => {
+    const token = (className: string | string[]): GenericNode => ({
+      type: 'span',
+      class: className,
+      children: [{ type: 'text', value: '62.638' }],
+    });
+    for (const type of ['link', 'linkBlock', 'crossReference']) {
+      for (const children of [
+        [token('astra-ref astra-ref--value astra-ref--table')],
+        [token(['astra-ref', 'astra-ref--decision'])],
+        [{ type: 'text', value: 'about ' }, token('astra-ref')],
+        [{ type: 'strong', children: [token('author astra-ref')] }],
+      ]) {
+        expect(selected({ type, children } as GenericNode)).toBe(AstraLink);
+      }
+    }
+    // A link of a kind MyST draws in its own way is still a link.
+    expect(
+      selected({
+        type: 'link',
+        kind: 'github',
+        children: [token('astra-ref astra-ref--value')],
+      } as GenericNode),
+    ).toBe(AstraLink);
+  });
+
+  it('leaves a link that holds no token on its stock renderer', () => {
+    for (const type of ['link', 'linkBlock', 'crossReference']) {
+      for (const children of [
+        [{ type: 'text', value: 'Table 2' }],
+        [{ type: 'span', class: 'astra-reference', children: [] }],
+        [{ type: 'emphasis', class: 'astra-ref', children: [] }],
+      ]) {
+        expect(selected({ type, children } as GenericNode)).toBe(
+          renderers[type]?.base,
+        );
+      }
+    }
+    expect(
+      selected({
+        type: 'link',
+        kind: 'github',
+        children: [{ type: 'text', value: 'the file' }],
+      } as GenericNode),
+    ).toBe(renderers.link?.['link[kind=github]']);
+  });
+
+  it('hands the link back without its tokens, so it is selected once', () => {
+    const link = {
+      type: 'link',
+      url: '#tbl-orbit',
+      children: [
+        {
+          type: 'span',
+          class: 'astra-ref astra-ref--value',
+          data: { astra: { kind: 'value', ref: 'outputs.orbit' } },
+          children: [{ type: 'text', value: '62.638' }],
+        },
+        { type: 'text', value: ' ± ' },
+        {
+          type: 'strong',
+          children: [
+            {
+              type: 'span',
+              class: ['astra-ref', 'astra-ref--value'],
+              children: [{ type: 'text', value: '0.007' }],
+            },
+            { type: 'text', value: ' au' },
+          ],
+        },
+      ],
+    } as GenericNode;
+    const plain = withoutTokens(link);
+
+    expect(plain).toEqual({
+      type: 'link',
+      url: '#tbl-orbit',
+      children: [
+        { type: 'text', value: '62.638' },
+        { type: 'text', value: ' ± ' },
+        {
+          type: 'strong',
+          children: [
+            { type: 'text', value: '0.007' },
+            { type: 'text', value: ' au' },
+          ],
+        },
+      ],
+    });
+    expect(selected(plain)).toBe(renderers.link?.base);
+    // The page's tree is left as MySTRA wrote it.
+    expect(link.children?.[0]?.type).toBe('span');
   });
 
   it('leaves produced data/report details on the stock collapsible renderer', () => {

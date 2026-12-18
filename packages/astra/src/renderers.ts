@@ -22,10 +22,16 @@
  * Selector ordering note (reversed match, last wins): for `span` we list
  * the complete `astra-ref` token first and `astra-ref--value` LAST, so a value
  * node (which carries BOTH classes) is matched by the value renderer.
+ *
+ * A link is selected by what it holds: `holdsTokenSelector` matches the link,
+ * link block or cross-reference with an ASTRA token below it, at any depth.
+ * `AstraLink` hands it back to stock MyST without its tokens, and so without
+ * selecting itself again.
  */
 import type { NodeRenderers } from '@myst-theme/providers';
 
 import { AstraInlineRef } from './renderers/AstraInlineRef';
+import { AstraLink, TOKEN_CLASS } from './renderers/AstraLink';
 import { AstraValue } from './renderers/AstraValue';
 import { AstraDecision } from './renderers/AstraDecision';
 import { AstraOutput } from './renderers/AstraOutput';
@@ -45,7 +51,18 @@ export function classTokenSelector(type: string, token: string): string {
   ].join(', ');
 }
 
-const SPAN_REF = classTokenSelector('span', 'astra-ref');
+/** Match a node of `type` that holds a `span` with the class token, at any depth. */
+export function holdsTokenSelector(type: string, token: string): string {
+  return `${type}:has(${classTokenSelector('span', token)})`;
+}
+
+const SPAN_REF = classTokenSelector('span', TOKEN_CLASS);
+const LINK_WITH_REF = holdsTokenSelector('link', TOKEN_CLASS);
+const LINK_BLOCK_WITH_REF = holdsTokenSelector('linkBlock', TOKEN_CLASS);
+const CROSS_REFERENCE_WITH_REF = holdsTokenSelector(
+  'crossReference',
+  TOKEN_CLASS,
+);
 const SPAN_VALUE = classTokenSelector('span', 'astra-ref--value');
 const CONTAINER_OUTPUT = classTokenSelector('container', 'astra-output');
 const PARAGRAPH_OUTPUT = classTokenSelector('paragraph', 'astra-output');
@@ -66,6 +83,18 @@ export const ASTRA_RENDERERS: NodeRenderers = {
   span: {
     [SPAN_REF]: AstraInlineRef,
     [SPAN_VALUE]: AstraValue,
+  },
+
+  // A link the author set around a token (`[{astra:value}`…`](#table)`): the
+  // link is the reference, and the token keeps its text.
+  link: {
+    [LINK_WITH_REF]: AstraLink,
+  },
+  linkBlock: {
+    [LINK_BLOCK_WITH_REF]: AstraLink,
+  },
+  crossReference: {
+    [CROSS_REFERENCE_WITH_REF]: AstraLink,
   },
 
   // An output block (`:::{astra} outputs/<id>`) — the carrier is usually a

@@ -19,6 +19,7 @@ import { doiCiteTitles } from '../cite';
 import { AstraInventory } from '../inventory';
 import { citedPaperMetadata, type PaperTitles } from '../papers';
 import { loadPdfJs as loadSitePdfJs } from '../pdf';
+import { AstraTableArtifact, canPreviewTable } from '../tablePreview';
 import {
   findAstraPublication,
   type AstraPublication,
@@ -48,9 +49,10 @@ export interface AstraPublicationProviderProps {
 }
 
 /**
- * Render only transport-verified figure URLs supplied by the publication.
- * astra-ui hands over the result it selected for the viewed universe and that
- * result's status, so the renderer only maps a result to its URL.
+ * Render only the transport-verified URLs supplied by the publication: a
+ * figure as its image, and a table as the rows read from its file. astra-ui
+ * hands over the result it selected for the viewed universe and that result's
+ * status, so the renderer only maps a result to its URL.
  */
 export function createAstraArtifactRenderer(
   publication: AstraPublication,
@@ -70,6 +72,17 @@ export function createAstraArtifactRenderer(
           }}
           compact={compact}
           caption={null}
+        />
+      );
+    }
+    if (output.type === 'table' && url && canPreviewTable(output.format)) {
+      return (
+        <AstraTableArtifact
+          output={output}
+          result={result}
+          status={status}
+          url={url}
+          compact={compact}
         />
       );
     }

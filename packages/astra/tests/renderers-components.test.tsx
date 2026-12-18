@@ -571,6 +571,49 @@ describe('canonical SDK-backed ASTRA renderers', () => {
     expect(portal).not.toHaveAttribute('data-astra-color-scheme');
   });
 
+  it('previews and opens the decision of an option reference', async () => {
+    const option = (ref: string | undefined): GenericNode => ({
+      type: 'span',
+      class: 'astra-ref astra-ref--option',
+      data: { astra: { kind: 'option', id: 'jackknife', ref } },
+      children: [
+        { type: 'text', key: 'option-text', value: 'a jackknife estimate' },
+      ],
+    });
+    const { container, unmount } = renderWithProviders(
+      <AstraInlineRef node={option('decisions.cov_source')} />,
+      makePublication(),
+    );
+    expect(container).toHaveTextContent('a jackknife estimate');
+    // The token keeps the colour of an option.
+    expect(container.querySelector('.astra-ref--option')).toBeTruthy();
+    const trigger = container.querySelector('.astra-ref-trigger');
+    expect(trigger).toHaveAttribute('role', 'button');
+
+    fireEvent.focus(trigger!);
+    const preview = await screen.findByRole('dialog', {
+      name: /Covariance source decision preview/i,
+    });
+    expect(preview.querySelector('[data-slot="record-preview"]')).toBeTruthy();
+
+    fireEvent.keyDown(trigger!, { key: 'Enter' });
+    expect(
+      await screen.findByRole('dialog', { name: 'Covariance source' }),
+    ).toBeVisible();
+    unmount();
+
+    // An option whose decision the publication does not hold stays a token.
+    for (const ref of ['decisions.unknown', 'outputs.shear_plot', undefined]) {
+      const orphan = renderWithProviders(
+        <AstraInlineRef node={option(ref)} />,
+        makePublication(),
+      );
+      expect(orphan.container).toHaveTextContent('a jackknife estimate');
+      expect(orphan.container.querySelector('.astra-ref-trigger')).toBeNull();
+      orphan.unmount();
+    }
+  });
+
   it('retains the released prior-insight preview label', async () => {
     const node: GenericNode = {
       type: 'span',
@@ -882,6 +925,59 @@ describe('canonical SDK-backed ASTRA renderers', () => {
     expect(
       await screen.findByRole('dialog', { name: 'sigma8 metric' }),
     ).toBeVisible();
+  });
+
+  it('leaves a value inside a link to the link', () => {
+    const value: GenericNode = {
+      type: 'span',
+      class: 'astra-ref astra-ref--value astra-ref--metric',
+      data: {
+        astra: {
+          kind: 'value',
+          id: 'sigma8_metric',
+          ref: 'outputs.sigma8_metric',
+          type: 'metric',
+        },
+      },
+      children: [{ type: 'text', key: 'linked-value', value: '0.811' }],
+    };
+    const paragraph: GenericNode = {
+      type: 'paragraph',
+      key: 'linked-paragraph',
+      children: [
+        {
+          type: 'link',
+          key: 'linked',
+          url: 'https://example.org/sigma8',
+          children: [
+            { type: 'text', key: 'before', value: 'a sigma8 of ' },
+            value,
+          ],
+        },
+        { type: 'text', key: 'between', value: ' and, read alone, ' },
+        { ...value, key: 'alone' },
+      ],
+    };
+    const { container } = renderWithProviders(
+      <MyST ast={paragraph} />,
+      makePublication(),
+    );
+
+    const link = container.querySelector('a')!;
+    expect(link).toHaveAttribute('href', 'https://example.org/sigma8');
+    expect(link).toHaveTextContent('a sigma8 of 0.811');
+    // One control: the link. The value in it opens nothing of its own.
+    expect(
+      link.querySelector('.astra-ref, [role="button"], [tabindex]'),
+    ).toBeNull();
+    fireEvent.click(link);
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // The same value outside the link is the reference it always was.
+    const triggers = container.querySelectorAll('.astra-ref-trigger');
+    expect(triggers).toHaveLength(1);
+    expect(triggers[0]).toHaveAttribute('role', 'button');
+    expect(triggers[0]).toHaveTextContent('0.811');
   });
 
   it('marks a value product only when the preview actually renders one', async () => {
